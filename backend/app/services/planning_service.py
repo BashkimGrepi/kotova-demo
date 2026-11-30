@@ -16,33 +16,15 @@ from app.schemas.planning import (
     PlanningMetrics,
     PlanningBoardResponse,
 )
+from app.core.time_utils import (
+    get_week_bounds,
+    overlap_minutes,
+    
+)
 
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
-
-def get_week_bounds(
-        week_start: date,
-) -> tuple[datetime, datetime]:
-    if week_start.weekday() != 0:
-        raise ValueError("Week start must be Monday")
-
-    start = datetime.combine(
-        week_start,
-        time.min,
-        tzinfo=HELSINKI,
-    )
-
-    end = datetime.combine(
-        week_start + timedelta(days=7),
-        time.min,
-        tzinfo=HELSINKI,
-    )
-
-    return (
-        start.astimezone(timezone.utc),
-        end.astimezone(timezone.utc),
-    )
 
 
 
@@ -128,16 +110,12 @@ def calculate_workloads(
         effective_start = max(shift.start_time, start)
         effective_end = min(shift.end_time, end)
 
-        duration = max(
-            0,
-            int(
-                (effective_end - effective_start)
-                .total_seconds() / 60
-            ),
+        duration = overlap_minutes(
+            shift.start_time,
+            shift.end_time,
+            start,
+            end
         )
-
-        for assignment in shift.assignment:
-            assigned_minutes[assignment.employee_id] += duration
 
     return [
         EmployeeWorkload(
