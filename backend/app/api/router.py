@@ -7,6 +7,7 @@ from app.api import (
     assignments,
     unavailabilities,
     planning,
+    demo,
 )
 
 
@@ -18,3 +19,5 @@ api_router.include_router(shifts.router)
 api_router.include_router(assignments.router)
 api_router.include_router(unavailabilities.router)
 api_router.include_router(planning.router)
+api_router.include_router(demo.router)
+    
