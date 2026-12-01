@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, computed_field
-
+from app.core.time_utils import duration_minutes
 from app.models.enums import CleaningSkill, ShiftStatus
 from app.schemas.customer import CustomerResponse
 from app.schemas.assignment import AssignmentResponse
@@ -31,8 +31,9 @@ class ShiftResponse(BaseModel):
     @computed_field
     @property
     def duration_minutes(self) -> int:
-        return int(
-            (self.end_time - self.start_time).total_seconds() / 60
+        return duration_minutes(
+            self.start_time,
+            self.end_time
         )
 
     @computed_field

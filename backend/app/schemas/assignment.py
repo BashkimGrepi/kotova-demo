@@ -1,6 +1,6 @@
 from datetime import datetime
-from app.services.scheduling_rules import ValidationCode
 from pydantic import BaseModel, ConfigDict, Field
+from app.models.enums import ValidationCode
 
 
 class AssignmentResponse(BaseModel):
