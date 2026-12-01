@@ -1,11 +1,14 @@
 from dataclasses import dataclass
-from datetime import timedelta
 
 from app.core.time_utils import (
     overlaps,
-    overlap_minutes,
-    get_week_start,
+    get_weeks_for_interval,
     get_week_bounds,
+)
+
+from app.services.workload_service import (
+    calculate_assigned_minutes,
+    calculate_shift_minutes,
 )
 
 from app.models.employee import Employee
@@ -82,9 +85,8 @@ def validate_assignment(
             )
         )
 
-    # no overlappin shifts
+       # No overlapping shifts
     for existing in employee_shifts:
-
         if existing.id == shift.id:
             continue
 
@@ -105,68 +107,59 @@ def validate_assignment(
             )
             break
 
-        # employee must be available
-        for unavailable in unavailabilities:
+    # Employee must be available
+    for unavailable in unavailabilities:
+        if unavailable.employee_id != employee.id:
+            continue
 
-            if unavailable.employee_id != employee.id:
-                continue
-
-            if overlaps(
-                shift.start_time,
-                shift.end_time,
-                unavailable.start_time,
-                unavailable.end_time,
-            ):
-                issues.append(
-                    ValidationIssue(
-                        ValidationCode.EMPLOYEE_UNAVAILABLE,
-                        f"Employee is unavailable during the shift."
-                    )
+        if overlaps(
+            shift.start_time,
+            shift.end_time,
+            unavailable.start_time,
+            unavailable.end_time,
+        ):
+            issues.append(
+                ValidationIssue(
+                    ValidationCode.EMPLOYEE_UNAVAILABLE,
+                    "Employee is unavailable during the shift.",
                 )
-                break
+            )
+            break
 
+        # Weekly working time limit
+    relevant_weeks = get_weeks_for_interval(
+        shift.start_time,
+        shift.end_time,
+    )
 
-        # weekly working time limit
-        week_start = get_week_start(shift.start_time)
+    for week_start in relevant_weeks:
 
-        while True:
-            start, end = get_week_bounds(week_start)
+        start, end = get_week_bounds(week_start)
 
-            if start >= shift.end_time:
-                break
+        current_minutes = calculate_assigned_minutes(
+            employee_shifts,
+            start,
+            end,
+            exclude_shift_id=shift.id,
+        )
 
-            current_minutes = sum(
-                overlap_minutes(
-                    existing.start_time,
-                    existing.end_time,
-                    start,
-                    end,
+        additional_minutes = calculate_shift_minutes(
+            shift,
+            start,
+            end,
+        )
+
+        if (
+            current_minutes + additional_minutes
+            > employee.max_weekly_minutes
+        ):
+            issues.append(
+                ValidationIssue(
+                    ValidationCode.WEEKLY_LIMIT_EXCEEDED,
+                    f"Weekly working time limit exceeded "
+                    f"for week {week_start}",
                 )
-
-                for existing in employee_shifts
-                if existing.status != ShiftStatus.CANCELLED and existing.id != shift.id
             )
-
-            additional_minutes = overlap_minutes(
-                shift.start_time,
-                shift.end_time,
-                start,
-                end,
-            )
-
-            if (
-                current_minutes + additional_minutes 
-                > employee.max_weekly_minutes
-            ):
-                issues.append(
-                    ValidationIssue(
-                        ValidationCode.WEEKLY_LIMIT_EXCEEDED,
-                        f"Weekly working time limit exceeded "
-                        f"for week {week_start}"
-                    )
-                ) 
-                break
-
-            week_start += timedelta(days=7)
+            break
 
     return issues
