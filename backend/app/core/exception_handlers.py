@@ -17,22 +17,13 @@ from app.schemas.error import (
     ValidationErrorDetail,
     RequestValidationErrorResponse,
 )
-
+from http import HTTPStatus
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
 
-def register_exception_handlers(app: FastAPI) -> None:
 
-    app.add_exception_handler(
-        BusinessRuleError,
-        business_rule_handler,
-    )
-
-    app.add_exception_handler(
-        NotFoundError,
-        not_found_handler,
-    )
 
 def error_response(
     status_code: int,
@@ -51,6 +42,37 @@ def error_response(
         content=body.model_dump(mode="json"),
     )
 
+
+
+async def http_exception_handler(
+    _request: Request,
+    exc: StarletteHTTPException,
+) -> JSONResponse:
+
+    try:
+        http_status = HTTPStatus(exc.status_code)
+        code = http_status.name
+        default_message = http_status.phrase
+    except ValueError:
+        code = "HTTP_ERROR"
+        default_message = "An HTTP error occurred."
+
+    message = (
+        exc.detail
+        if isinstance(exc.detail, str)
+        else default_message
+    )
+
+    body = ErrorResponse(
+        code=code,
+        message=message,
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=body.model_dump(mode="json"),
+        headers=exc.headers,
+    )
 
 async def business_rule_handler(
     _request: Request,
@@ -198,4 +220,9 @@ def register_exception_handlers(
     app.add_exception_handler(
         Exception,
         unexpected_error_handler,
+    )
+
+    app.add_exception_handler(
+        StarletteHTTPException,
+        http_exception_handler,
     )

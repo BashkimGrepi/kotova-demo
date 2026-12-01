@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     database_url: str
     demo_mode: bool = False
 
+    cors_origins: list[str] = Field(default_factory=list)
+
     optimization_time_limit_seconds: float = Field(
         default=30.0,
         gt=0,
