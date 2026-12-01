@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Configuration settings for the application, including database URL and environment file settings.
@@ -5,6 +6,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     database_url: str
     demo_mode: bool = False
+
+    optimization_time_limit_seconds: float = Field(
+        default=30.0,
+        gt=0,
+        allow_inf_nan=False
+    )
 
     model_config = SettingsConfigDict(
         env_file = ".env",
