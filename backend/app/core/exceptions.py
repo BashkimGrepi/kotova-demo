@@ -24,3 +24,7 @@ class NotFoundError(Exception):
         )
         super().__init__(self.message)
 
+
+
+class DataConsistencyError(RuntimeError):
+    """Raised when loaded data contains inconsistent references."""

@@ -1,6 +1,6 @@
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
+from collections.abc import Sequence
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -9,7 +9,7 @@ from app.models import Employee, Shift, Unavailability
 from app.models.enums import ShiftStatus
 
 from app.schemas.employee import EmployeeResponse
-from app.schemas.shift import ShiftResponse, FillStatus
+from app.schemas.shift import ShiftResponse
 from app.schemas.unavailability import UnavailabilityResponse
 from app.schemas.planning import (
     EmployeeWorkload,
@@ -17,15 +17,12 @@ from app.schemas.planning import (
     PlanningBoardResponse,
 )
 from app.core.time_utils import (
-    get_week_bounds,
-    overlap_minutes,
-    
+    get_week_bounds,    
 )
-
-
-HELSINKI = ZoneInfo("Europe/Helsinki")
-
-
+from app.services.workload_service import (
+    calculate_shift_minutes,
+)
+from app.schemas.assignment import AssignmentCreate
 
 
 def get_planning_board(
@@ -95,26 +92,37 @@ def get_planning_board(
 
 
 
-
-
 def calculate_workloads(
-    employees,
+    employees: Sequence[Employee],
     shifts: list[ShiftResponse],
     start: datetime,
     end: datetime,
+    *,
+    proposed_assignments: Sequence[AssignmentCreate] = (),
 ) -> list[EmployeeWorkload]:
+    # Calculate actual or projected employee workloads
 
     assigned_minutes: dict[int, int] = defaultdict(int)
 
-    for shift in shifts:
-        effective_start = max(shift.start_time, start)
-        effective_end = min(shift.end_time, end)
+    shift_minutes: dict[int, int] = {}
 
-        duration = overlap_minutes(
-            shift.start_time,
-            shift.end_time,
+    for shift in shifts:
+
+        minutes = calculate_shift_minutes(
+            shift,
             start,
-            end
+            end,
+        )
+
+        shift_minutes[shift.id] = minutes
+
+        for assignment in shift.assignment:
+            assigned_minutes[assignment.employee_id] += minutes
+
+    for assignment in proposed_assignments:
+
+        assigned_minutes[assignment.employee_id] += (
+            shift_minutes[assignment.shift_id]
         )
 
     return [
@@ -132,45 +140,50 @@ def calculate_workloads(
         for employee in employees
     ]
 
-
 def calculate_metrics(
     shifts: list[ShiftResponse],
+    *,
+    proposed_assignments: Sequence[AssignmentCreate] = (),
 ) -> PlanningMetrics:
+    # Calculate actual or projected planning metrics.
 
-    required_slots = sum(
-        shift.required_employees
-        for shift in shifts
-    )
+    proposed_counts: dict[int, int] = defaultdict(int)
 
-    assigned_slots = sum(
-        shift.assigned_employees
-        for shift in shifts
-    )
+    for assignment in proposed_assignments:
+        proposed_counts[assignment.shift_id] += 1
 
-    open_slots = sum(
-        shift.open_slots
-        for shift in shifts
-    )
+    required_slots = 0
+    assigned_slots = 0
+    open_slots = 0
+    covered_slots = 0
 
-    covered_slots = sum(
-        min(shift.assigned_employees, shift.required_employees)
-        for shift in shifts
-    )
+    fully_filled = 0
+    partially_filled = 0
+    open_shifts = 0
 
-    fully_filled = sum(
-        shift.fill_status == FillStatus.FILLED
-        for shift in shifts
-    )
+    for shift in shifts:
 
-    partially_filled = sum(
-        shift.fill_status == FillStatus.PARTIALLY_FILLED
-        for shift in shifts
-    )
+        required = shift.required_employees
 
-    open_shifts = sum(
-        shift.fill_status == FillStatus.OPEN
-        for shift in shifts
-    )
+        assigned = (
+            shift.assigned_employees
+            + proposed_counts[shift.id]
+        )
+
+        required_slots += required
+        assigned_slots += assigned
+
+        open_slots += max(0, required - assigned)
+        covered_slots += min(assigned, required)
+
+        if assigned == 0:
+            open_shifts += 1
+
+        elif assigned < required:
+            partially_filled += 1
+
+        else:
+            fully_filled += 1
 
     fill_rate = (
         round(covered_slots / required_slots * 100, 2)
