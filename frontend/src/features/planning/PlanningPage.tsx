@@ -86,7 +86,11 @@ export function PlanningPage() {
               <div className="min-w-0 space-y-6">
                 <PlanningMetrics metrics={data.metrics} />
 
-                <WeeklyCalendar />
+                    <WeeklyCalendar
+                      employees={data.employees}
+                      shifts={data.shifts}
+                      weekStart={weekStart}
+                    />
               </div>
 
                   <aside className="min-w-0" aria-label="Optimization assistant">                    

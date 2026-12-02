@@ -1,46 +1,100 @@
+import { CalendarDays } from "lucide-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
+import type { EmployeeResponse, ShiftResponse } from "../types/planning";
+
+import { createEmployeeLookup, groupShiftsByDay } from "../utils/calendar";
+
+import { CalendarDay } from "./CalendarDay";
+
+interface WeeklyCalendarProps {
+  weekStart: string;
+  shifts: readonly ShiftResponse[];
+  employees: readonly EmployeeResponse[];
+}
+
+const legendItems = [
+  {
+    label: "Filled",
+    color: "bg-green-500",
+  },
+  {
+    label: "Partially filled",
+    color: "bg-amber-500",
+  },
+  {
+    label: "Open",
+    color: "bg-red-500",
+  },
+  {
+    label: "Cancelled",
+    color: "bg-slate-400",
+  },
 ] as const;
 
-export function WeeklyCalendar() {
+export function WeeklyCalendar({
+  weekStart,
+  shifts,
+  employees,
+}: WeeklyCalendarProps) {
+  const calendarDays = groupShiftsByDay(shifts, weekStart);
+
+  const employeeById = createEmployeeLookup(employees);
+
+  const hasShifts = calendarDays.some((day) => day.shifts.length > 0);
+
   return (
-    <Card className="min-w-0">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">Weekly schedule</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex items-center gap-2">
+            <CalendarDays
+              className="size-5 text-slate-500"
+              aria-hidden="true"
+            />
+            Weekly schedule
+          </CardTitle>
+
+          <span className="text-xs text-slate-500">Europe/Helsinki</span>
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-2">
+          {legendItems.map((item) => (
+            <div key={item.label} className="flex items-center gap-1.5">
+              <span
+                className={`size-2 rounded-full ${item.color}`}
+                aria-hidden="true"
+              />
+
+              <span className="text-xs text-slate-500">{item.label}</span>
+            </div>
+          ))}
+        </div>
       </CardHeader>
 
-      <CardContent className="min-w-0">
-        <div className="overflow-x-auto">
-          <div className="grid min-w-[840px] grid-cols-7 gap-2">
-            {WEEKDAYS.map((day) => (
-              <section
-                key={day}
-                aria-label={day}
-                className="min-h-[320px] min-w-0 rounded-lg border border-slate-200 bg-slate-50"
-              >
-                <div className="border-b border-slate-200 px-3 py-3">
-                  <h3 className="text-sm font-semibold text-slate-700">
-                    {day}
-                  </h3>
-                </div>
+      <CardContent className="min-w-0 space-y-4">
+        {!hasShifts && (
+          <p
+            role="status"
+            className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500"
+          >
+            There are no scheduled shifts for this week.
+          </p>
+        )}
 
-                <div className="space-y-2 p-2" />
-              </section>
+        <div className="overflow-x-auto pb-2">
+          <div className="grid min-w-[1050px] grid-cols-7 items-stretch gap-2">
+            {calendarDays.map((day) => (
+              <CalendarDay
+                key={day.date}
+                date={day.date}
+                shifts={day.shifts}
+                employeeById={employeeById}
+              />
             ))}
           </div>
         </div>
-
-        <p className="mt-4 text-center text-sm text-slate-500">
-          Planning data is not connected yet.
-        </p>
       </CardContent>
     </Card>
   );
