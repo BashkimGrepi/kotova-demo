@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import { shiftWeek } from "@/utils/dates";
@@ -12,6 +12,7 @@ import { PlanningBoardError } from "./components/PlanningBoardError";
 import { OptimizationControls } from "@/features/optimization/components/OptimizationControls";
 
 import { usePlanningBoard } from "./hooks/usePlanningBoard";
+import { useRunOptimization } from "../optimization/hook/useRunOptimization";
 
 const DEMO_WEEK_START = "2026-11-30";
 
@@ -22,11 +23,48 @@ export function PlanningPage() {
     usePlanningBoard(weekStart);
 
   function handlePreviousWeek() {
+    if (optimizationLock.current || optimizationResult.isPending) {
+      return;
+    }
     setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
   }
 
   function handleNextWeek() {
+    if (optimizationLock.current || optimizationResult.isPending) {
+      return;
+    }
     setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
+  }
+
+  const optimizationResult = useRunOptimization();
+
+  const optimizationLock = useRef(false);
+
+  const isOptimizing = optimizationResult.isPending;
+
+  async function handleRunOptimization() {
+    if (
+      optimizationLock.current ||
+      optimizationResult.isPending ||
+      isFetching ||
+      !data ||
+      data.week_start !== weekStart ||
+      data.metrics.open_slots <= 0
+    ) {
+      return;
+    }
+
+    optimizationLock.current = true;
+
+    try {
+      await optimizationResult.mutateAsync({
+        week_start: weekStart,
+      });
+    } catch {
+      // The mutation exposes the normalized error.
+    } finally {
+      optimizationLock.current = false;
+    }
   }
 
   return (
@@ -35,7 +73,7 @@ export function PlanningPage() {
         weekStart={weekStart}
         onPreviousWeek={handlePreviousWeek}
         onNextWeek={handleNextWeek}
-        navigationDisabled={isPending}
+        isNavigationDisabled={isPending && isOptimizing}
       />
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
@@ -86,22 +124,29 @@ export function PlanningPage() {
               <div className="min-w-0 space-y-6">
                 <PlanningMetrics metrics={data.metrics} />
 
-                    <WeeklyCalendar
-                      employees={data.employees}
-                      shifts={data.shifts}
-                      weekStart={weekStart}
-                    />
+                <WeeklyCalendar
+                  employees={data.employees}
+                  shifts={data.shifts}
+                  weekStart={weekStart}
+                />
               </div>
 
-                  <aside className="min-w-0" aria-label="Optimization assistant">                    
-                <OptimizationControls openSlots={data.metrics.open_slots} />
+              <aside className="min-w-0" aria-label="Optimization assistant">
+                <OptimizationControls
+                  openSlots={data.metrics.open_slots}
+                  isOptimizing={isOptimizing}
+                  disabled={isFetching || data.week_start !== weekStart}
+                  error={optimizationResult.error}
+                  result={optimizationResult.data ?? null}
+                  onRun={handleRunOptimization}
+                />
               </aside>
             </div>
 
-                <EmployeeWorkloads
-                  employees={data.employees}
-                  workloads={data.workloads}
-                />
+            <EmployeeWorkloads
+              employees={data.employees}
+              workloads={data.workloads}
+            />
           </>
         ) : (
           <p role="alert" className="text-sm text-red-600">

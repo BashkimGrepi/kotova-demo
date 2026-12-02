@@ -10,7 +10,7 @@ interface AppHeaderProps {
   weekStart: string;
   onPreviousWeek: () => void;
   onNextWeek: () => void;
-  navigationDisabled?: boolean;
+  isNavigationDisabled: boolean;
 }
 
 
@@ -19,7 +19,7 @@ export function AppHeader({
   weekStart,
   onPreviousWeek,
   onNextWeek,
-  navigationDisabled = false,
+  isNavigationDisabled,
 }: AppHeaderProps) {
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -44,7 +44,7 @@ export function AppHeader({
               weekStart={weekStart}
               onPreviousWeek={onPreviousWeek}
               onNextWeek={onNextWeek}
-              disabled={navigationDisabled}
+              disabled={isNavigationDisabled}
             />
           </div>
 
