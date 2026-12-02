@@ -27,6 +27,11 @@ import { PlanningBoardLoading } from "./components/PlanningBoardLoading";
 import { PlanningBoardError } from "./components/PlanningBoardError";
 import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
 
+import {
+  isUncertainOperationOutcome,
+  isStaleOptimizationError,
+} from "@/api/operationErrors";
+
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
@@ -102,18 +107,17 @@ export function PlanningPage() {
     isPlanningDataUnavailable ||
     !data ||
     data.metrics.open_slots <= 0;
+
   const isApplyDisabled =
     isInteractionBlocked ||
     isPlanningDataUnavailable ||
     !activePreview ||
     !canApplyOptimization(activePreview);
+
   const isDiscardDisabled = isInteractionBlocked;
-
   const isResetDisabled = isInteractionBlocked || isFetching;
-
   const isResetConfirmationDisabled =
     isOperationPending || isFetching || !isResetDialogOpen;
-
   const isRetryDisabled =
     isInteractionBlocked || isPreviewMode || isFetching || isPaused;
 
@@ -192,11 +196,11 @@ export function PlanningPage() {
 
         const apiError = error instanceof ApiError ? error : null;
 
-        const isStalePreview =
-          apiError?.status === 409 || apiError?.status === 404;
+        const errorMessage =
+          apiError?.message ?? "An unexpected error occurred.";
 
-        const isUncertainOutcome =
-          !apiError || apiError.status === undefined || apiError.status >= 500;
+        const isStalePreview = isStaleOptimizationError(error);
+        const isUncertainOutcome = isUncertainOperationOutcome(error);
 
         const refreshed = await refreshPlanningBoard();
 
@@ -204,8 +208,8 @@ export function PlanningPage() {
           setOperationFeedback({
             type: "warning",
             message: refreshed
-              ? `${apiError.message} The schedule has been refreshed. Run optimization again.`
-              : `${apiError.message} Unable to refresh the schedule. Reload the planning board before optimizing again.`,
+              ? `${errorMessage} The schedule has been refreshed. Run optimization again.`
+              : `${errorMessage} Unable to refresh the schedule. Reload the planning board before optimizing again.`,
           });
 
           return;
@@ -225,8 +229,8 @@ export function PlanningPage() {
         setOperationFeedback({
           type: "error",
           message: refreshed
-            ? apiError.message
-            : `${apiError.message} Unable to refresh the schedule.`,
+            ? errorMessage
+            : `${errorMessage} Unable to refresh the schedule.`,
         });
 
         return;
@@ -344,8 +348,9 @@ export function PlanningPage() {
 
       const apiError = resetError instanceof ApiError ? resetError : null;
 
-      const isUncertainOutcome =
-        !apiError || apiError.status === undefined || apiError.status >= 500;
+      const errorMessage = apiError?.message ?? "An unexpected error occurred.";
+
+      const isUncertainOutcome = isUncertainOperationOutcome(resetError);
 
       if (isUncertainOutcome) {
         setOperationFeedback({
@@ -361,9 +366,10 @@ export function PlanningPage() {
       setOperationFeedback({
         type: "error",
         message: refreshed
-          ? apiError.message
-          : `${apiError.message} Unable to refresh the schedule.`,
+          ? errorMessage
+          : `${errorMessage} Unable to refresh the schedule.`,
       });
+      
     } finally {
       operationLock.current = false;
 
