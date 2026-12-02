@@ -81,3 +81,11 @@ export interface PlanningMetrics {
   open_slots: number;
   fill_rate: number;
 }
+
+export interface EmployeeWorkload {
+  employee_id: number;
+  assigned_minutes: number;
+  target_weekly_minutes: number;
+  max_weekly_minutes: number;
+  remaining_minutes: number;
+}

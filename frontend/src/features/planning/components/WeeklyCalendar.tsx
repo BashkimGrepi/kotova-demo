@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import type { EmployeeResponse, ShiftResponse } from "../types/planning";
 
-import { createEmployeeLookup, groupShiftsByDay } from "../utils/calendar";
+import { groupShiftsByDay } from "../utils/calendar";
+import { createEmployeeLookup } from "../utils/employees";
 
 import { CalendarDay } from "./CalendarDay";
 

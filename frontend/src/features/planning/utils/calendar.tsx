@@ -1,5 +1,5 @@
 import { getHelsinkiDate, getWeekDays } from "@/utils/dates";
-import type { EmployeeResponse, ShiftResponse } from "../types/planning";
+import type {  ShiftResponse } from "../types/planning";
 
 export interface CalendarDayData {
   date: string;
@@ -58,8 +58,3 @@ export function groupShiftsByDay(
   });
 }
 
-export function createEmployeeLookup(
-  employees: readonly EmployeeResponse[],
-): ReadonlyMap<number, EmployeeResponse> {
-  return new Map(employees.map((employee) => [employee.id, employee]));
-}

@@ -98,7 +98,10 @@ export function PlanningPage() {
               </aside>
             </div>
 
-            <EmployeeWorkloads />
+                <EmployeeWorkloads
+                  employees={data.employees}
+                  workloads={data.workloads}
+                />
           </>
         ) : (
           <p role="alert" className="text-sm text-red-600">
