@@ -24,7 +24,10 @@ import { PlanningBoardLoading } from "./components/PlanningBoardLoading";
 import { PlanningBoardError } from "./components/PlanningBoardError";
 import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
 
-import type { OperationFeedback } from "./types/planningPage";
+import type {
+  OperationFeedback,
+  PlanningOperation,
+} from "./types/planningPage";
 
 import {
   getApplySuccessFeedback,
@@ -48,7 +51,7 @@ const DEMO_WEEK_START = "2026-11-30";
 export function PlanningPage() {
   const queryClient = useQueryClient();
   const applyOptimizationMutation = useApplyOptimization();
-  const [isApplying, setIsApplying] = useState(false);
+
   const [operationFeedback, setOperationFeedback] =
     useState<OperationFeedback | null>(null);
 
@@ -58,13 +61,17 @@ export function PlanningPage() {
     useState<OptimizationPreview | null>(null);
   const runOptimizationMutation = useRunOptimization();
   const operationLock = useRef(false);
-  const isOptimizing = runOptimizationMutation.isPending;
 
   const resetDemoMutation = useResetDemo();
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
 
-  const isOperationPending = isOptimizing || isApplying || isResetting;
+  const [operation, setOperation] = useState<PlanningOperation>("idle");
+
+  const isOptimizing = operation === "optimizing";
+  const isApplying = operation === "applying";
+  const isResetting = operation === "resetting";
+
+  const isOperationPending = operation !== "idle";
   const {
     data,
     isPending,
@@ -122,6 +129,25 @@ export function PlanningPage() {
   const isRetryDisabled =
     isInteractionBlocked || isPreviewMode || isFetching || isPaused;
 
+  function beginOperation(
+    nextOperation: Exclude<PlanningOperation, "idle">,
+  ): boolean {
+    if (operationLock.current) {
+      return false;
+    }
+
+    operationLock.current = true;
+    setOperation(nextOperation);
+    setOperationFeedback(null);
+
+    return true;
+  }
+
+  function endOperation(): void {
+    operationLock.current = false;
+    setOperation("idle");
+  }
+
   function clearOptimizationState(): void {
     setOptimizationPreview(null);
     runOptimizationMutation.reset();
@@ -139,19 +165,21 @@ export function PlanningPage() {
     setWeekStart((currentWeek) => shiftWeek(currentWeek, direction));
   }
 
-  async function handleRunOptimization() {
-    if (operationLock.current || isOptimizationDisabled) {
+  async function handleRunOptimization(): Promise<void> {
+    if (isOptimizationDisabled) {
       return;
     }
 
-    operationLock.current = true;
-    setOperationFeedback(null);
-    setOptimizationPreview(null);
-    applyOptimizationMutation.reset();
-
-    const sourceDataUpdatedAt = dataUpdatedAt;
+    if (!beginOperation("optimizing")) {
+      return;
+    }
 
     try {
+      setOptimizationPreview(null);
+      applyOptimizationMutation.reset();
+
+      const sourceDataUpdatedAt = dataUpdatedAt;
+
       const result = await runOptimizationMutation.mutateAsync({
         week_start: weekStart,
       });
@@ -165,25 +193,25 @@ export function PlanningPage() {
     } catch {
       // The mutation exposes the normalized error.
     } finally {
-      operationLock.current = false;
+      endOperation();
     }
   }
 
   async function handleApplyOptimization(): Promise<void> {
-    if (operationLock.current || isApplyDisabled || !activePreview) {
+    if (isApplyDisabled || !activePreview) {
       return;
     }
 
-    operationLock.current = true;
-    setIsApplying(true);
-    setOperationFeedback(null);
-
-    const request = {
-      week_start: activePreview.week_start,
-      proposed_assignments: activePreview.proposed_assignments,
-    };
+    if (!beginOperation("applying")) {
+      return;
+    }
 
     try {
+      const request = {
+        week_start: activePreview.week_start,
+        proposed_assignments: activePreview.proposed_assignments,
+      };
+
       let createdCount: number;
 
       try {
@@ -216,8 +244,7 @@ export function PlanningPage() {
         ),
       );
     } finally {
-      operationLock.current = false;
-      setIsApplying(false);
+      endOperation();
     }
   }
 
@@ -254,13 +281,13 @@ export function PlanningPage() {
   }
 
   async function handleResetDemo(): Promise<void> {
-    if (operationLock.current || isResetConfirmationDisabled) {
+    if (isResetConfirmationDisabled) {
       return;
     }
 
-    operationLock.current = true;
-    setIsResetting(true);
-    setOperationFeedback(null);
+    if (!beginOperation("resetting")) {
+      return;
+    }
 
     try {
       let outcome: { success: true } | { success: false; error: unknown };
@@ -287,9 +314,8 @@ export function PlanningPage() {
 
       setOperationFeedback(feedback);
     } finally {
-      operationLock.current = false;
-      setIsResetting(false);
       setIsResetDialogOpen(false);
+      endOperation();
     }
   }
 
