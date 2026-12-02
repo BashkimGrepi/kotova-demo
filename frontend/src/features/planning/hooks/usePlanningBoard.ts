@@ -13,6 +13,7 @@ export function usePlanningBoard(weekStart: string, enabled = true) {
 
     staleTime: 30_000,
     retry: false,
+    networkMode: "always",
     refetchOnWindowFocus: false,
   });
 }

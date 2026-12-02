@@ -7,7 +7,6 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,18 @@ export function ResetDemoDialog({
   onOpenChange,
   onConfirm,
 }: ResetDemoDialogProps) {
+  function handleClose() {
+    if (isResetting) {
+      return;
+    }
+
+    onOpenChange(false);
+  }
+
+  if (!open) {
+    return null;
+  }
+
   return (
     <AlertDialog
       open={open}
@@ -45,9 +56,17 @@ export function ResetDemoDialog({
         </AlertDialogHeader>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isResetting}>Cancel</AlertDialogCancel>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isResetting}
+            onClick={handleClose}
+          >
+            Cancel
+          </Button>
 
           <Button
+            type="button"
             variant="destructive"
             disabled={isResetting}
             onClick={onConfirm}

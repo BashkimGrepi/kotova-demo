@@ -2,7 +2,6 @@ import {
   Sparkles,
   LoaderCircle,
   AlertCircle,
-  CheckCircle,
   Info,
 } from "lucide-react";
 
@@ -62,6 +61,8 @@ export function OptimizationControls({
     result !== null &&
     result !== undefined &&
     hasValidSolution;
+  
+  const hasShifts = shifts.length > 0;
 
   return (
     <Card>
@@ -88,13 +89,18 @@ export function OptimizationControls({
           and weekly working hour limits.
         </p>
 
-        {openSlots === 0 && (
-          <div className="flex items-start gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-            <CheckCircle
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            No open employee slots.
+        {openSlots === 0 && !isPreviewMode && (
+          <div
+            role="status"
+            className={`rounded-lg border p-3 text-sm ${
+              hasShifts
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-slate-200 bg-slate-50 text-slate-600"
+            }`}
+          >
+            {hasShifts
+              ? "No open employee slots to optimize."
+              : "No shifts scheduled for this week."}
           </div>
         )}
 

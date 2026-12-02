@@ -27,6 +27,8 @@ import { useApplyOptimization } from "@/features/optimization/hook/useApplyOptim
 import { useResetDemo } from "@/features/demo/hooks/useResetDemo";
 import { ResetDemoDialog } from "@/features/demo/components/ResetDemoDialog";
 
+import { WifiOff, X } from "lucide-react";import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
+
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
@@ -54,11 +56,10 @@ export function PlanningPage() {
   const optimizationLock = useRef(false);
   const isOptimizing = optimization.isPending;
 
-  
   const resetMutation = useResetDemo();
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  
+
   const isOperationPending = isOptimizing || isApplying || isResetting;
   const {
     data,
@@ -67,11 +68,17 @@ export function PlanningPage() {
     error,
     isFetching,
     dataUpdatedAt,
+    isPaused,
     refetch,
   } = usePlanningBoard(
     weekStart,
     !isOperationPending && optimizationPreview === null,
   );
+
+  const hasPlanningData = data !== undefined && data.week_start === weekStart;
+
+  const isPlanningDataUnavailable =
+    !hasPlanningData || isError || isFetching || isPaused;
 
   const activePreview =
     optimizationPreview &&
@@ -89,32 +96,40 @@ export function PlanningPage() {
 
   // Handlers for week navigation and optimization actions
   function handlePreviousWeek() {
-    if (optimizationLock.current ||
-      optimization.isPending ||
-      isResetting || 
+    if (
+      optimizationLock.current ||
+      isOperationPending ||
+      isPreviewMode ||
       isResetDialogOpen
     ) {
       return;
     }
+
     setOptimizationPreview(null);
     setOperationFeedback(null);
+
     applyMutation.reset();
     optimization.reset();
+
     setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
   }
 
   function handleNextWeek() {
-    if (optimizationLock.current ||
-      optimization.isPending ||
-      isResetting ||
+    if (
+      optimizationLock.current ||
+      isOperationPending ||
+      isPreviewMode ||
       isResetDialogOpen
     ) {
       return;
     }
+
     setOptimizationPreview(null);
     setOperationFeedback(null);
+
     applyMutation.reset();
     optimization.reset();
+
     setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
   }
 
@@ -122,14 +137,12 @@ export function PlanningPage() {
   async function handleRunOptimization() {
     if (
       optimizationLock.current ||
-      optimization.isPending ||
-      isPreviewMode ||
-      isFetching ||
-      !data ||
-      isResetDialogOpen ||
-      isApplying ||
       isOperationPending ||
-      data.week_start !== weekStart ||
+      isPreviewMode ||
+      isPreviewStale ||
+      isResetDialogOpen ||
+      isPlanningDataUnavailable ||
+      !data ||
       data.metrics.open_slots <= 0
     ) {
       return;
@@ -147,7 +160,7 @@ export function PlanningPage() {
         week_start: weekStart,
       });
 
-      if (result.week_start == weekStart && canApplyOptimization(result)) {
+      if (result.week_start === weekStart && canApplyOptimization(result)) {
         setOptimizationPreview({
           result,
           sourceDataUpdatedAt,
@@ -163,11 +176,9 @@ export function PlanningPage() {
   async function handleApplyOptimization() {
     if (
       optimizationLock.current ||
-      isResetDialogOpen ||
-      isResetting ||
       isOperationPending ||
-      isFetching ||
-      isError ||
+      isResetDialogOpen ||
+      isPlanningDataUnavailable ||
       !activePreview ||
       !canApplyOptimization(activePreview)
     ) {
@@ -293,10 +304,11 @@ export function PlanningPage() {
   }
 
   function handleDiscardPreview() {
-    if (optimizationLock.current ||
+    if (
+      optimizationLock.current ||
       isOperationPending ||
-      isResetting ||
-      isResetDialogOpen) {
+      isResetDialogOpen
+    ) {
       return;
     }
 
@@ -306,7 +318,6 @@ export function PlanningPage() {
     optimization.reset();
     applyMutation.reset();
   }
-
 
   function handleOpenResetDialog() {
     if (optimizationLock.current || isOperationPending || isFetching) {
@@ -392,6 +403,21 @@ export function PlanningPage() {
     }
   }
 
+  function handleRetryPlanningBoard() {
+    if (
+      optimizationLock.current ||
+      isOperationPending ||
+      isResetDialogOpen ||
+      isPreviewMode ||
+      isFetching ||
+      isPaused
+    ) {
+      return;
+    }
+
+    void refetch();
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppHeader
@@ -399,12 +425,7 @@ export function PlanningPage() {
         onPreviousWeek={handlePreviousWeek}
         onNextWeek={handleNextWeek}
         isNavigationDisabled={
-          isPending ||
-          isOptimizing ||
-          isApplying ||
-          isResetting ||
-          isResetDialogOpen ||
-          isOperationPending
+          isOperationPending || isPreviewMode || isResetDialogOpen
         }
         onResetDemo={handleOpenResetDialog}
         resetDisabled={isOperationPending || isFetching || isResetDialogOpen}
@@ -421,7 +442,7 @@ export function PlanningPage() {
         {operationFeedback && (
           <div
             role={operationFeedback.type === "success" ? "status" : "alert"}
-            className={`mb-4 rounded-lg border p-4 text-sm ${
+            className={`flex items-center justify-between gap-4 rounded-lg border p-4 text-sm ${
               operationFeedback.type === "success"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : operationFeedback.type === "warning"
@@ -429,21 +450,79 @@ export function PlanningPage() {
                   : "border-red-200 bg-red-50 text-red-800"
             }`}
           >
-            {operationFeedback.message}
+            <p>{operationFeedback.message}</p>
+
+            <button
+              type="button"
+              onClick={() => setOperationFeedback(null)}
+              aria-label="Dismiss notification"
+              className="shrink-0 rounded-md p-1 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </div>
         )}
-        {isPending ? (
+
+        {isPreviewStale && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
+          >
+            <div>
+              <p className="text-sm font-medium text-amber-900">
+                Optimization preview expired
+              </p>
+
+              <p className="text-sm text-amber-700">
+                The planning data has changed. Discard the previous result
+                before running optimization again.
+              </p>
+            </div>
+
+            <Button
+              variant="outline"
+              onClick={handleDiscardPreview}
+              disabled={isOperationPending || isResetDialogOpen}
+            >
+              Dismiss
+            </Button>
+          </div>
+        )}
+        {!hasPlanningData && isPaused ? (
+          <div
+            role="status"
+            className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-white p-8"
+          >
+            <WifiOff className="size-8 text-slate-400" aria-hidden="true" />
+
+            <h2 className="font-semibold text-slate-900">
+              Waiting for network connection
+            </h2>
+
+            <p className="text-sm text-slate-500">
+              The schedule will load when the connection is available.
+            </p>
+          </div>
+        ) : !hasPlanningData && isPending ? (
           <PlanningBoardLoading />
-        ) : isError ? (
+        ) : !hasPlanningData && isError ? (
           <PlanningBoardError
             error={error}
-            isRetrying={isFetching}
-            onRetry={() => {
-              void refetch();
-            }}
+            onRetry={handleRetryPlanningBoard}
+            isRetrying={isFetching || isOperationPending || isResetDialogOpen}
           />
-        ) : data ? (
+        ) : data && hasPlanningData ? (
           <>
+            <PlanningBoardStatus
+              isFetching={isFetching}
+              isError={isError}
+              isPaused={isPaused}
+              retryDisabled={
+                isOperationPending || isResetDialogOpen || isPreviewMode
+              }
+              onRetry={handleRetryPlanningBoard}
+            />
+
             {data.shifts.length === 0 && (
               <div
                 role="status"
@@ -458,22 +537,6 @@ export function PlanningPage() {
                 </p>
               </div>
             )}
-            {data.shifts.length > 0 && (
-              <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
-                <p className="font-medium text-slate-900">
-                  Planning data loaded
-                </p>
-
-                <p className="mt-1 text-slate-600">
-                  Week: {data.week_start} – {data.week_end}
-                </p>
-
-                <p className="mt-1 text-slate-600">
-                  {data.shifts.length} shifts · {data.employees.length}{" "}
-                  employees · {data.metrics.open_slots} open slots
-                </p>
-              </div>
-            )}
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
@@ -483,32 +546,17 @@ export function PlanningPage() {
                     isApplying={isApplying}
                     onApply={handleApplyOptimization}
                     onDiscard={handleDiscardPreview}
+                    applyDisabled={
+                      isPlanningDataUnavailable ||
+                      isResetting ||
+                      isResetDialogOpen
+                    }
                   />
                 )}
+
                 <PlanningMetrics
                   metrics={activePreview?.metrics.after ?? data.metrics}
                 />
-                {isPreviewStale && (
-                  <div
-                    role="alert"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-amber-900">
-                        Optimization preview expired
-                      </p>
-
-                      <p className="text-sm text-amber-700">
-                        The planning data has changed. Discard the previous
-                        result before running optimization again.
-                      </p>
-                    </div>
-
-                    <Button variant="outline" onClick={handleDiscardPreview}>
-                      Dismiss
-                    </Button>
-                  </div>
-                )}
 
                 <WeeklyCalendar
                   employees={data.employees}
@@ -518,7 +566,10 @@ export function PlanningPage() {
                 />
               </div>
 
-              <aside className="min-w-0" aria-label="Optimization assistant">
+              <aside
+                className="min-w-0 border border-slate-200 rounded-lg xl:sticky xl:top-6 xl:self-start xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto"
+                aria-label="Optimization assistant"
+              >
                 <OptimizationControls
                   openSlots={data.metrics.open_slots}
                   isOptimizing={isOptimizing}
@@ -526,10 +577,8 @@ export function PlanningPage() {
                   disabled={
                     isOperationPending ||
                     isResetDialogOpen ||
-                    isFetching ||
-                    isError ||
                     isPreviewStale ||
-                    data.week_start !== weekStart
+                    isPlanningDataUnavailable
                   }
                   error={optimization.error}
                   result={optimizationResult}
@@ -546,9 +595,12 @@ export function PlanningPage() {
             />
           </>
         ) : (
-          <p role="alert" className="text-sm text-red-600">
-            No planning board response was received.
-          </p>
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+          >
+            Planning data is unavailable for the selected week.
+          </div>
         )}
       </main>
     </div>

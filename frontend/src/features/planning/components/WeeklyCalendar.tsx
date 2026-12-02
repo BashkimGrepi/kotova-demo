@@ -64,7 +64,7 @@ export function WeeklyCalendar({
             Weekly schedule
           </CardTitle>
 
-          <span className="text-xs text-slate-500">Europe/Helsinki</span>
+          <span className="text-xs text-slate-500">Kotova Oy</span>
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
@@ -78,6 +78,15 @@ export function WeeklyCalendar({
               <span className="text-xs text-slate-500">{item.label}</span>
             </div>
           ))}
+          {proposedAssignments.length > 0 && (
+            <div className="flex items-center gap-1.5 text-xs text-slate-600">
+              <span
+                className="h-3 w-1 rounded-full bg-blue-600"
+                aria-hidden="true"
+              />
+              Proposed changes
+            </div>
+          )}
         </div>
       </CardHeader>
 
@@ -91,8 +100,8 @@ export function WeeklyCalendar({
           </p>
         )}
 
-        <div className="overflow-x-auto pb-2">
-          <div className="grid min-w-[1050px] grid-cols-7 items-stretch gap-2">
+        <div className="h-[600px] overflow-auto overscroll-contain rounded-lg">
+          <div className="grid min-w-[1050px] grid-cols-7 items-stretch gap-3">
             {calendarDays.map((day) => (
               <CalendarDay
                 key={day.date}

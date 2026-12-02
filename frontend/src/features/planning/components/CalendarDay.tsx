@@ -20,7 +20,7 @@ export function CalendarDay({ date, shifts, employeeById, proposalsByShift }: Ca
       aria-label={`${formatDayName(date)} ${formatDayLabel(date)}`}
       className="min-w-0 rounded-lg border border-slate-200 bg-slate-50"
     >
-      <div className="rounded-t-lg border-b border-slate-200 bg-white px-3 py-3">
+      <div className="sticky top-0 z-10 space-y-1 border-b border-slate-200 bg-white p-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900">
             {formatDayName(date)}

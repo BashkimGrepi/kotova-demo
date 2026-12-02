@@ -7,6 +7,7 @@ interface PreviewBannerProps {
   isApplying: boolean;
   onApply: () => void;
   onDiscard: () => void;
+  applyDisabled?: boolean;
 }
 
 export function PreviewBanner({
@@ -14,6 +15,7 @@ export function PreviewBanner({
   isApplying,
   onApply,
   onDiscard,
+  applyDisabled = false,
 }: PreviewBannerProps) {
   return (
     <section
@@ -53,7 +55,11 @@ export function PreviewBanner({
 
         <Button
           onClick={onApply}
-          disabled={isApplying || proposedCount === 0}
+          disabled={
+            isApplying ||
+            proposedCount === 0 ||
+            applyDisabled
+          }
           className="bg-blue-600 text-white hover:bg-blue-700"
         >
           {isApplying ? (
