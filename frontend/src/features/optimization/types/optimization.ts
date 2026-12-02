@@ -1,6 +1,7 @@
 import type {
   PlanningMetrics,
   EmployeeWorkload,
+  AssignmentResponse,
 } from "@/features/planning/types/planning";
 
 export type SolverStatus =
@@ -56,4 +57,14 @@ export interface OptimizationResponse {
   workloads: OptimizationWorkloads;
   decision_variable_count: number;
   execution_time_seconds: number;
+}
+
+export interface OptimizationApplyRequest {
+  week_start: string;
+  proposed_assignments: ProposedAssignment[];
+}
+
+export interface OptimizationApplyResponse {
+  created_count: number;
+  assignments: AssignmentResponse[];
 }
