@@ -49,16 +49,6 @@ export interface EmployeeWorkload {
   remaining_minutes: number;
 }
 
-export interface PlanningMetrics {
-  total_shifts: number;
-  fully_filled_shifts: number;
-  partially_filled_shifts: number;
-  open_shifts: number;
-  required_slots: number;
-  assigned_slots: number;
-  open_slots: number;
-  fill_rate: number;
-}
 
 export interface PlanningBoardResponse {
   week_start: string;
@@ -82,10 +72,3 @@ export interface PlanningMetrics {
   fill_rate: number;
 }
 
-export interface EmployeeWorkload {
-  employee_id: number;
-  assigned_minutes: number;
-  target_weekly_minutes: number;
-  max_weekly_minutes: number;
-  remaining_minutes: number;
-}
