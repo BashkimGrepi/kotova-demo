@@ -1,3 +1,4 @@
+
 from collections import defaultdict
 from datetime import datetime
 
@@ -23,7 +24,15 @@ def seed_assignments(
     employees: list[Employee],
     shifts: list[Shift],
     unavailabilities: list[Unavailability],
+    *,
+    open_every: int = 5,
+    partial_every: int = 3,
 ) -> list[Assignment]:
+
+    if open_every < 1 or partial_every < 1:
+        raise ValueError(
+            "Assignment seed intervals must be positive"
+        )
 
     assignments: list[Assignment] = []
 
@@ -33,13 +42,13 @@ def seed_assignments(
     for index, shift in enumerate(shifts):
 
         # Leave some shifts completely open.
-        if index % 5 == 0:
+        if index % open_every == 0:
             continue
 
         required = shift.required_employees
 
         # Leave some multi-employee shifts partially filled.
-        if required > 1 and index % 3 == 0:
+        if required > 1 and index % partial_every == 0:
             required -= 1
 
         duration = int(

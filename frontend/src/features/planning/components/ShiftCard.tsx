@@ -68,7 +68,7 @@ export function ShiftCard({
 
   return (
     <article className={`min-w-0 rounded-lg border p-2.5 ${cardStyle}`}>
-      {/* Customer and expand button */}
+
       <div className="flex items-start justify-between gap-1">
         <h4 className="min-w-0 wrap-break-word text-sm font-normal leading-snug text-slate-900">
           {shift.customer.name}
@@ -92,7 +92,6 @@ export function ShiftCard({
         </Button>
       </div>
 
-      {/* Shift time */}
       <div className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-600">
         <Clock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 
@@ -101,7 +100,6 @@ export function ShiftCard({
         </span>
       </div>
 
-      {/* Assignment status */}
       {!isCancelled && (
         <div className="mt-2">
           {hasProposals ? (
@@ -143,7 +141,6 @@ export function ShiftCard({
         </div>
       )}
 
-      {/* Compact proposed employees */}
       {hasProposals && (
         <div className="mt-2 border-t border-blue-100 pt-2">
           <span className="sr-only">Proposed employees</span>
@@ -170,13 +167,11 @@ export function ShiftCard({
         </div>
       )}
 
-      {/* Expanded details */}
       <div
         id={detailsId}
         hidden={!isExpanded}
         className="mt-3 space-y-3 border-t border-slate-200 pt-3"
       >
-        {/* Required skill */}
         <div className="space-y-1">
           <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
             Required skill
@@ -187,7 +182,6 @@ export function ShiftCard({
           </span>
         </div>
 
-        {/* Existing assignments */}
         <div className="space-y-1.5">
           <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
             Current assignments
@@ -221,7 +215,6 @@ export function ShiftCard({
           )}
         </div>
 
-        {/* Staffing status */}
         <div className="space-y-1.5">
           {isCancelled ? (
             <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">

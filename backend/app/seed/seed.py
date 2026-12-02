@@ -1,6 +1,6 @@
+
 from collections import Counter
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date
 
 from sqlalchemy import delete, func, select
 
@@ -21,9 +21,12 @@ from app.seed.unavailabilities import seed_unavailabilities
 from app.seed.assignments import seed_assignments
 
 
-def get_week_start() -> date:
-    today = datetime.now(ZoneInfo("Europe/Helsinki")).date()
-    return today - timedelta(days=today.weekday())
+# Week start, open_every, partial_every
+SEED_WEEKS = [
+    (date(2026, 11, 30), 5, 3),
+    (date(2026, 12, 7), 5, 4),
+    (date(2026, 12, 14), 3, 2),
+]
 
 
 def seed_database(reset: bool = False) -> None:
@@ -52,69 +55,114 @@ def seed_database(reset: bool = False) -> None:
                 print("Use --reset to recreate demo data.")
                 return
 
-            week_start = get_week_start()
-
             employees = seed_employees(db)
             customers = seed_customers(db)
 
-            shifts = seed_shifts(
-                db,
-                customers,
-                week_start,
-            )
+            total_shifts = 0
+            total_assignments = 0
+            total_unavailabilities = 0
+            total_required_slots = 0
 
-            unavailabilities = seed_unavailabilities(
-                db,
-                employees,
-                week_start,
-            )
+            weekly_summaries: list[str] = []
 
-            assignments = seed_assignments(
-                db,
-                employees,
-                shifts,
-                unavailabilities,
-            )
+            for week_start, open_every, partial_every in SEED_WEEKS:
 
-            assignment_counts = Counter(
-                assignment.shift_id
-                for assignment in assignments
-            )
+                shifts = seed_shifts(
+                    db,
+                    customers,
+                    week_start,
+                )
 
-            required_slots = sum(
-                shift.required_employees
-                for shift in shifts
-            )
+                unavailabilities = seed_unavailabilities(
+                    db,
+                    employees,
+                    week_start,
+                )
 
-            fully_filled = sum(
-                assignment_counts[shift.id] == shift.required_employees
-                for shift in shifts
-            )
+                assignments = seed_assignments(
+                    db,
+                    employees,
+                    shifts,
+                    unavailabilities,
+                    open_every=open_every,
+                    partial_every=partial_every,
+                )
 
-            open_shifts = sum(
-                assignment_counts[shift.id] == 0
-                for shift in shifts
-            )
+                assignment_counts = Counter(
+                    assignment.shift_id
+                    for assignment in assignments
+                )
 
-            partially_filled = (
-                len(shifts) - fully_filled - open_shifts
-            )
+                required_slots = sum(
+                    shift.required_employees
+                    for shift in shifts
+                )
+
+                fully_filled = sum(
+                    assignment_counts[shift.id]
+                    == shift.required_employees
+                    for shift in shifts
+                )
+
+                open_shifts = sum(
+                    assignment_counts[shift.id] == 0
+                    for shift in shifts
+                )
+
+                partially_filled = (
+                    len(shifts)
+                    - fully_filled
+                    - open_shifts
+                )
+
+                open_slots = required_slots - len(assignments)
+
+                fill_rate = (
+                    len(assignments) / required_slots * 100
+                    if required_slots > 0
+                    else 0.0
+                )
+
+                total_shifts += len(shifts)
+                total_assignments += len(assignments)
+                total_unavailabilities += len(unavailabilities)
+                total_required_slots += required_slots
+
+                weekly_summaries.append(
+                    f"\n--- Week {week_start.isocalendar().week} ---\n"
+                    f"Week start: {week_start}\n"
+                    f"Shifts: {len(shifts)}\n"
+                    f"Unavailabilities: {len(unavailabilities)}\n"
+                    f"Assignments: {len(assignments)}\n"
+                    f"Required employee slots: {required_slots}\n"
+                    f"Open employee slots: {open_slots}\n"
+                    f"Fully filled shifts: {fully_filled}\n"
+                    f"Partially filled shifts: {partially_filled}\n"
+                    f"Completely open shifts: {open_shifts}\n"
+                    f"Fill rate: {fill_rate:.1f}%"
+                )
 
             db.commit()
 
-            print("\n--- CleanPlanner Demo Data ---")
-            print(f"Week start: {week_start}")
+            print("\n--- Smart Planner Demo Data ---")
             print(f"Employees: {len(employees)}")
             print(f"Customers: {len(customers)}")
-            print(f"Shifts: {len(shifts)}")
-            print(f"Unavailabilities: {len(unavailabilities)}")
-            print(f"Assignments: {len(assignments)}")
-            print(f"Required employee slots: {required_slots}")
-            print(f"Open employee slots: {required_slots - len(assignments)}")
-            print(f"Fully filled shifts: {fully_filled}")
-            print(f"Partially filled shifts: {partially_filled}")
-            print(f"Completely open shifts: {open_shifts}")
-            print("Seed completed successfully.")
+            print(f"Weeks: {len(SEED_WEEKS)}")
+
+            for summary in weekly_summaries:
+                print(summary)
+
+            print("\n--- Total Summary ---")
+            print(f"Total shifts: {total_shifts}")
+            print(f"Total assignments: {total_assignments}")
+            print(f"Total unavailabilities: {total_unavailabilities}")
+            print(f"Total required slots: {total_required_slots}")
+            print(
+                f"Total open slots: "
+                f"{total_required_slots - total_assignments}"
+            )
+
+            print("\nSeed completed successfully.")
 
         except Exception:
             db.rollback()
