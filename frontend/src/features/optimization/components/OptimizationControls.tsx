@@ -22,6 +22,7 @@ interface OptimizationControlsProps {
   disabled: boolean;
   error: ApiError | null;
   result: OptimizationResponse | null;
+  isPreviewMode: boolean;
   onRun: () => void;
 }
 
@@ -38,11 +39,12 @@ export function OptimizationControls({
   disabled,
   error,
   result,
+  isPreviewMode,
   onRun,
 }: OptimizationControlsProps) {
   const statusInfo = result ? getSolverStatusInfo(result.solver_status) : null;
 
-  const isRunDisabled = disabled || isOptimizing || openSlots <= 0;
+  const isRunDisabled = disabled || isOptimizing || openSlots <= 0 || isPreviewMode;
 
   return (
     <Card>
@@ -55,8 +57,14 @@ export function OptimizationControls({
 
       <CardContent className="space-y-5">
         <div>
-          <p className="text-sm text-slate-500">Open employee slots</p>
+          <p className="text-sm text-slate-500">
+            {isPreviewMode 
+              ? `Preview active `
+              : "Open employee slots"
+            }
+          </p>
 
+          
           <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
             {openSlots}
           </p>
@@ -109,6 +117,8 @@ export function OptimizationControls({
           </div>
         )}
 
+      
+
         {result && statusInfo && !isOptimizing && (
           <div
             role="status"
@@ -136,8 +146,8 @@ export function OptimizationControls({
 
         <Button
           type="button"
-          className="w-full bg-blue-600 hover:bg-blue-700"
           disabled={isRunDisabled}
+          className="w-full bg-blue-600 hover:bg-blue-700"
           onClick={onRun}
         >
           {isOptimizing ? (
@@ -148,9 +158,11 @@ export function OptimizationControls({
 
           {isOptimizing
             ? "Optimizing..."
-            : error
-              ? "Try again"
-              : "Run optimization"}
+            : isPreviewMode
+              ? "Preview active"
+              : error
+                ? "Try again"
+                : "Run optimization"}
         </Button>
       </CardContent>
     </Card>

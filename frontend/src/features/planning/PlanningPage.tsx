@@ -13,39 +13,83 @@ import { OptimizationControls } from "@/features/optimization/components/Optimiz
 
 import { usePlanningBoard } from "./hooks/usePlanningBoard";
 import { useRunOptimization } from "../optimization/hook/useRunOptimization";
+import type { OptimizationResponse } from "@/features/optimization/types/optimization";
+
+import { canApplyOptimization } from "@/features/optimization/utils/solverStatus";
+import { PreviewBanner } from "@/features/optimization/components/PreviewBanner";
+import { Button } from "@/components/ui/button";
+
+interface OptimizationPreview {
+  result: OptimizationResponse;
+  sourceDataUpdatedAt: number;
+}
 
 const DEMO_WEEK_START = "2026-11-30";
 
 export function PlanningPage() {
+  const [optimizationPreview, setOptimizationPreview] =
+    useState<OptimizationPreview | null>(null);
   const [weekStart, setWeekStart] = useState(DEMO_WEEK_START);
+  const optimization = useRunOptimization();
 
-  const { data, isPending, isError, error, isFetching, refetch } =
-    usePlanningBoard(weekStart);
+  const optimizationLock = useRef(false);
 
+  const isOptimizing = optimization.isPending;
+
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+    isFetching,
+    dataUpdatedAt,
+    refetch,
+  } = usePlanningBoard(
+    weekStart,
+    !isOptimizing && optimizationPreview === null,
+  );
+
+  const activePreview =
+    optimizationPreview &&
+    optimizationPreview.result.week_start === weekStart &&
+    optimizationPreview.sourceDataUpdatedAt === dataUpdatedAt &&
+    !isError
+      ? optimizationPreview.result
+      : null;
+
+  const isPreviewMode = activePreview !== null;
+
+  const isPreviewStale = optimizationPreview !== null && activePreview === null;
+  const optimizationResult =
+    !isPreviewStale && optimization.data?.week_start === weekStart
+      ? optimization.data
+      : null;
+
+  // Handlers for week navigation and optimization actions
   function handlePreviousWeek() {
-    if (optimizationLock.current || optimizationResult.isPending) {
+    if (optimizationLock.current || optimization.isPending) {
       return;
     }
+    setOptimizationPreview(null);
+    optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
   }
 
   function handleNextWeek() {
-    if (optimizationLock.current || optimizationResult.isPending) {
+    if (optimizationLock.current || optimization.isPending) {
       return;
     }
+    setOptimizationPreview(null);
+    optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
   }
 
-  const optimizationResult = useRunOptimization();
-
-  const optimizationLock = useRef(false);
-
-  const isOptimizing = optimizationResult.isPending;
-
+  // Handler for running optimization
   async function handleRunOptimization() {
     if (
       optimizationLock.current ||
-      optimizationResult.isPending ||
+      optimization.isPending ||
+      isPreviewMode ||
       isFetching ||
       !data ||
       data.week_start !== weekStart ||
@@ -55,16 +99,35 @@ export function PlanningPage() {
     }
 
     optimizationLock.current = true;
+    setOptimizationPreview(null);
+
+    const sourceDataUpdatedAt = dataUpdatedAt;
 
     try {
-      await optimizationResult.mutateAsync({
+      const result = await optimization.mutateAsync({
         week_start: weekStart,
       });
+
+      if (result.week_start == weekStart && canApplyOptimization(result)) {
+        setOptimizationPreview({
+          result,
+          sourceDataUpdatedAt,
+        });
+      }
     } catch {
       // The mutation exposes the normalized error.
     } finally {
       optimizationLock.current = false;
     }
+  }
+
+  function handleDiscardPreview() {
+    if (optimizationLock.current || optimization.isPending) {
+      return;
+    }
+
+    setOptimizationPreview(null);
+    optimization.reset();
   }
 
   return (
@@ -73,7 +136,7 @@ export function PlanningPage() {
         weekStart={weekStart}
         onPreviousWeek={handlePreviousWeek}
         onNextWeek={handleNextWeek}
-        isNavigationDisabled={isPending && isOptimizing}
+        isNavigationDisabled={isPending || isOptimizing}
       />
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
@@ -122,12 +185,42 @@ export function PlanningPage() {
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
-                <PlanningMetrics metrics={data.metrics} />
+                {activePreview && (
+                  <PreviewBanner
+                    proposedCount={activePreview.proposed_assignments.length}
+                    onDiscard={handleDiscardPreview}
+                  />
+                )}
+                <PlanningMetrics
+                  metrics={activePreview?.metrics.after ?? data.metrics}
+                />
+                {isPreviewStale && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-amber-900">
+                        Optimization preview expired
+                      </p>
+
+                      <p className="text-sm text-amber-700">
+                        The planning data has changed. Discard the previous
+                        result before running optimization again.
+                      </p>
+                    </div>
+
+                    <Button variant="outline" onClick={handleDiscardPreview}>
+                      Dismiss
+                    </Button>
+                  </div>
+                )}
 
                 <WeeklyCalendar
                   employees={data.employees}
                   shifts={data.shifts}
                   weekStart={weekStart}
+                  proposedAssignments={activePreview?.proposed_assignments}
                 />
               </div>
 
@@ -135,9 +228,15 @@ export function PlanningPage() {
                 <OptimizationControls
                   openSlots={data.metrics.open_slots}
                   isOptimizing={isOptimizing}
-                  disabled={isFetching || data.week_start !== weekStart}
-                  error={optimizationResult.error}
-                  result={optimizationResult.data ?? null}
+                  isPreviewMode={isPreviewMode}
+                  disabled={
+                    isFetching ||
+                    isError ||
+                    isPreviewStale ||
+                    data.week_start !== weekStart
+                  }
+                  error={optimization.error}
+                  result={optimizationResult}
                   onRun={handleRunOptimization}
                 />
               </aside>
@@ -145,7 +244,7 @@ export function PlanningPage() {
 
             <EmployeeWorkloads
               employees={data.employees}
-              workloads={data.workloads}
+              workloads={activePreview?.workloads.after ?? data.workloads}
             />
           </>
         ) : (
