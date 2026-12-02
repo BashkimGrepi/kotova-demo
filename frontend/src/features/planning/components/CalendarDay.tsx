@@ -5,14 +5,16 @@ import { formatDayLabel, formatDayName } from "@/utils/dates";
 import type { EmployeeResponse, ShiftResponse } from "../types/planning";
 
 import { ShiftCard } from "./ShiftCard";
+import type { ProposedAssignment } from "@/features/optimization/types/optimization";
 
 interface CalendarDayProps {
   date: string;
   shifts: readonly ShiftResponse[];
   employeeById: ReadonlyMap<number, EmployeeResponse>;
+  proposalsByShift: ReadonlyMap<number, readonly ProposedAssignment[]>;
 }
 
-export function CalendarDay({ date, shifts, employeeById }: CalendarDayProps) {
+export function CalendarDay({ date, shifts, employeeById, proposalsByShift }: CalendarDayProps) {
   return (
     <section
       aria-label={`${formatDayName(date)} ${formatDayLabel(date)}`}
@@ -48,6 +50,7 @@ export function CalendarDay({ date, shifts, employeeById }: CalendarDayProps) {
               key={shift.id}
               shift={shift}
               employeeById={employeeById}
+              proposals={proposalsByShift.get(shift.id) ?? []}
             />
           ))
         )}

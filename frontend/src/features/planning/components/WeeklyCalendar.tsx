@@ -8,11 +8,15 @@ import { groupShiftsByDay } from "../utils/calendar";
 import { createEmployeeLookup } from "../utils/employees";
 
 import { CalendarDay } from "./CalendarDay";
+import type { ProposedAssignment } from "@/features/optimization/types/optimization";
+
+import { groupProposalsByShift } from "@/features/optimization/utils/preview";
 
 interface WeeklyCalendarProps {
   weekStart: string;
   shifts: readonly ShiftResponse[];
   employees: readonly EmployeeResponse[];
+  proposedAssignments?: readonly ProposedAssignment[];
 }
 
 const legendItems = [
@@ -38,12 +42,15 @@ export function WeeklyCalendar({
   weekStart,
   shifts,
   employees,
+  proposedAssignments = [],
 }: WeeklyCalendarProps) {
   const calendarDays = groupShiftsByDay(shifts, weekStart);
 
   const employeeById = createEmployeeLookup(employees);
 
   const hasShifts = calendarDays.some((day) => day.shifts.length > 0);
+
+  const proposalsByShift = groupProposalsByShift(proposedAssignments);
 
   return (
     <Card>
@@ -92,6 +99,7 @@ export function WeeklyCalendar({
                 date={day.date}
                 shifts={day.shifts}
                 employeeById={employeeById}
+                proposalsByShift={proposalsByShift}
               />
             ))}
           </div>

@@ -17,10 +17,14 @@ import type {
   FillStatus,
   ShiftResponse,
 } from "../types/planning";
+import type { ProposedAssignment } from "@/features/optimization/types/optimization";
+
+import { calculateShiftPreview } from "@/features/optimization/utils/preview";
 
 interface ShiftCardProps {
   shift: ShiftResponse;
   employeeById: ReadonlyMap<number, EmployeeResponse>;
+  proposals?: readonly ProposedAssignment[];
 }
 
 const fillStatusStyles: Record<FillStatus, string> = {
@@ -35,7 +39,7 @@ const fillStatusTextStyles: Record<FillStatus, string> = {
   OPEN: "text-red-700",
 };
 
-export function ShiftCard({ shift, employeeById }: ShiftCardProps) {
+export function ShiftCard({ shift, employeeById, proposals = [] }: ShiftCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const detailsId = useId();
 
@@ -49,10 +53,19 @@ export function ShiftCard({ shift, employeeById }: ShiftCardProps) {
     ? "text-slate-500"
     : fillStatusTextStyles[shift.fill_status];
 
+    const preview = calculateShiftPreview(shift, proposals);
+    const hasProposals = preview.proposedCount > 0;
+
+  
   return (
     <article className={`rounded-lg border p-3 ${cardStyle}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
+          {hasProposals && (
+            <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+              Preview
+            </span>
+          )}
           <h4 className="break-words text-sm font-medium text-slate-900">
             {shift.customer.name}
           </h4>
@@ -60,7 +73,9 @@ export function ShiftCard({ shift, employeeById }: ShiftCardProps) {
           <div className="flex items-start gap-1.5 text-xs text-slate-600">
             <Clock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 
-            <span>{formatShiftTimeRange(shift.start_time, shift.end_time)}</span>
+            <span>
+              {formatShiftTimeRange(shift.start_time, shift.end_time)}
+            </span>
           </div>
 
           {!isCancelled && (
@@ -147,6 +162,30 @@ export function ShiftCard({ shift, employeeById }: ShiftCardProps) {
           </div>
         </div>
       )}
+      { proposals.map((proposal) => {
+        const employee = employeeById.get(proposal.employee_id);
+
+        return (
+          <div
+            key={`proposed-${proposal.shift_id}-${proposal.employee_id}`}
+            className="flex items-start gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5"
+          >
+            <UserPlus
+              className="mt-0.5 size-3.5 shrink-0 text-blue-600"
+              aria-hidden="true"
+            />
+
+            <div className="min-w-0">
+              <p className="break-words text-xs font-medium text-blue-800">
+                {employee?.name ??
+                  `Unknown employee (#${proposal.employee_id})`}
+              </p>
+
+              <p className="text-[10px] text-blue-600">Proposed</p>
+            </div>
+          </div>
+        );
+      })}
     </article>
   );
 }
