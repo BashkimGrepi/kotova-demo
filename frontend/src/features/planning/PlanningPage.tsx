@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { WifiOff, X } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/AppHeader";
-import { Button } from "@/components/ui/button";
 import { shiftWeek } from "@/utils/dates";
 
 import { ResetDemoDialog } from "@/features/demo/components/ResetDemoDialog";
@@ -35,16 +33,15 @@ import {
   getResetErrorFeedback,
 } from "./utils/operationFeedback";
 
-
-
-
+import { OperationFeedbackBanner } from "./components/OperationFeedbackBanner";
+import { StalePreviewBanner } from "./components/StalePreviewBanner";
+import { PlanningBoardOffline } from "./components/PlanningBoardOffline";
+import { PlanningBoardEmpty } from "./components/PlanningBoardEmpty";
 
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
 }
-
-
 
 const DEMO_WEEK_START = "2026-11-30";
 
@@ -172,58 +169,57 @@ export function PlanningPage() {
     }
   }
 
- 
-async function handleApplyOptimization(): Promise<void> {
-  if (operationLock.current || isApplyDisabled || !activePreview) {
-    return;
-  }
+  async function handleApplyOptimization(): Promise<void> {
+    if (operationLock.current || isApplyDisabled || !activePreview) {
+      return;
+    }
 
-  operationLock.current = true;
-  setIsApplying(true);
-  setOperationFeedback(null);
+    operationLock.current = true;
+    setIsApplying(true);
+    setOperationFeedback(null);
 
-  const request = {
-    week_start: activePreview.week_start,
-    proposed_assignments: activePreview.proposed_assignments,
-  };
-
-  try {
-    let createdCount: number;
+    const request = {
+      week_start: activePreview.week_start,
+      proposed_assignments: activePreview.proposed_assignments,
+    };
 
     try {
-      const result = await applyOptimizationMutation.mutateAsync(request);
+      let createdCount: number;
 
-      createdCount = result.created_count;
-    } catch (error: unknown) {
-      // The old preview must not be submitted again.
+      try {
+        const result = await applyOptimizationMutation.mutateAsync(request);
+
+        createdCount = result.created_count;
+      } catch (error: unknown) {
+        // The old preview must not be submitted again.
+        setOptimizationPreview(null);
+        runOptimizationMutation.reset();
+
+        const refreshed = await refreshPlanningBoard();
+
+        setOperationFeedback(getApplyErrorFeedback(error, refreshed));
+
+        return;
+      }
+
+      // The backend confirmed the write.
       setOptimizationPreview(null);
       runOptimizationMutation.reset();
 
       const refreshed = await refreshPlanningBoard();
 
-      setOperationFeedback(getApplyErrorFeedback(error, refreshed));
-
-      return;
+      setOperationFeedback(
+        getApplySuccessFeedback(
+          createdCount,
+          request.proposed_assignments.length,
+          refreshed,
+        ),
+      );
+    } finally {
+      operationLock.current = false;
+      setIsApplying(false);
     }
-
-    // The backend confirmed the write.
-    setOptimizationPreview(null);
-    runOptimizationMutation.reset();
-
-    const refreshed = await refreshPlanningBoard();
-
-    setOperationFeedback(
-      getApplySuccessFeedback(
-        createdCount,
-        request.proposed_assignments.length,
-        refreshed,
-      ),
-    );
-  } finally {
-    operationLock.current = false;
-    setIsApplying(false);
   }
-}
 
   async function refreshPlanningBoard(): Promise<boolean> {
     try {
@@ -257,47 +253,45 @@ async function handleApplyOptimization(): Promise<void> {
     setIsResetDialogOpen(true);
   }
 
-  
-async function handleResetDemo(): Promise<void> {
-  if (operationLock.current || isResetConfirmationDisabled) {
-    return;
-  }
-
-  operationLock.current = true;
-  setIsResetting(true);
-  setOperationFeedback(null);
-
-  try {
-    let outcome: { success: true } | { success: false; error: unknown };
-
-    try {
-      await resetDemoMutation.mutateAsync();
-
-      outcome = { success: true };
-    } catch (error: unknown) {
-      outcome = {
-        success: false,
-        error,
-      };
+  async function handleResetDemo(): Promise<void> {
+    if (operationLock.current || isResetConfirmationDisabled) {
+      return;
     }
 
-    // Reset may invalidate all existing optimization proposals.
-    clearOptimizationState();
+    operationLock.current = true;
+    setIsResetting(true);
+    setOperationFeedback(null);
 
-    const refreshed = await refreshPlanningBoard();
+    try {
+      let outcome: { success: true } | { success: false; error: unknown };
 
-    const feedback = outcome.success
-      ? getResetSuccessFeedback(refreshed)
-      : getResetErrorFeedback(outcome.error, refreshed);
+      try {
+        await resetDemoMutation.mutateAsync();
 
-    setOperationFeedback(feedback);
-  } finally {
-    operationLock.current = false;
-    setIsResetting(false);
-    setIsResetDialogOpen(false);
+        outcome = { success: true };
+      } catch (error: unknown) {
+        outcome = {
+          success: false,
+          error,
+        };
+      }
+
+      // Reset may invalidate all existing optimization proposals.
+      clearOptimizationState();
+
+      const refreshed = await refreshPlanningBoard();
+
+      const feedback = outcome.success
+        ? getResetSuccessFeedback(refreshed)
+        : getResetErrorFeedback(outcome.error, refreshed);
+
+      setOperationFeedback(feedback);
+    } finally {
+      operationLock.current = false;
+      setIsResetting(false);
+      setIsResetDialogOpen(false);
+    }
   }
-}
-
 
   function handleRetryPlanningBoard() {
     if (operationLock.current || isRetryDisabled) {
@@ -327,69 +321,21 @@ async function handleResetDemo(): Promise<void> {
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
         {operationFeedback && (
-          <div
-            role={operationFeedback.type === "success" ? "status" : "alert"}
-            className={`flex items-center justify-between gap-4 rounded-lg border p-4 text-sm ${
-              operationFeedback.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : operationFeedback.type === "warning"
-                  ? "border-amber-200 bg-amber-50 text-amber-800"
-                  : "border-red-200 bg-red-50 text-red-800"
-            }`}
-          >
-            <p>{operationFeedback.message}</p>
-
-            <button
-              type="button"
-              onClick={() => setOperationFeedback(null)}
-              aria-label="Dismiss notification"
-              className="shrink-0 rounded-md p-1 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          </div>
+          <OperationFeedbackBanner
+            feedback={operationFeedback}
+            onDismiss={() => setOperationFeedback(null)}
+          />
         )}
 
         {isPreviewStale && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
-          >
-            <div>
-              <p className="text-sm font-medium text-amber-900">
-                Optimization preview expired
-              </p>
-
-              <p className="text-sm text-amber-700">
-                The planning data has changed. Discard the previous result
-                before running optimization again.
-              </p>
-            </div>
-
-            <Button
-              variant="outline"
-              onClick={handleDiscardPreview}
-              disabled={isDiscardDisabled}
-            >
-              Dismiss
-            </Button>
-          </div>
+          <StalePreviewBanner
+            onDismiss={handleDiscardPreview}
+            disabled={isDiscardDisabled}
+          />
         )}
+
         {!hasPlanningData && isPaused ? (
-          <div
-            role="status"
-            className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-white p-8"
-          >
-            <WifiOff className="size-8 text-slate-400" aria-hidden="true" />
-
-            <h2 className="font-semibold text-slate-900">
-              Waiting for network connection
-            </h2>
-
-            <p className="text-sm text-slate-500">
-              The schedule will load when the connection is available.
-            </p>
-          </div>
+          <PlanningBoardOffline />
         ) : !hasPlanningData && isPending ? (
           <PlanningBoardLoading />
         ) : !hasPlanningData && isError ? (
@@ -408,20 +354,7 @@ async function handleResetDemo(): Promise<void> {
               onRetry={handleRetryPlanningBoard}
             />
 
-            {data.shifts.length === 0 && (
-              <div
-                role="status"
-                className="rounded-lg border border-slate-200 bg-white p-4"
-              >
-                <p className="font-medium text-slate-900">
-                  No shifts scheduled
-                </p>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  There are no scheduled shifts for this week.
-                </p>
-              </div>
-            )}
+            {data.shifts.length === 0 && <PlanningBoardEmpty />}
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
