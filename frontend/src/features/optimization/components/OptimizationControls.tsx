@@ -15,6 +15,11 @@ import type { ApiError } from "@/api/errors";
 import type { OptimizationResponse } from "../types/optimization";
 
 import { getSolverStatusInfo } from "../utils/solverStatus";
+import type { ShiftResponse } from "@/features/planning/types/planning";
+
+import { OptimizationSummary } from "./OptimizationSummary";
+
+import { UnfilledShifts } from "./UnfilledShifts";
 
 interface OptimizationControlsProps {
   openSlots: number;
@@ -23,6 +28,7 @@ interface OptimizationControlsProps {
   error: ApiError | null;
   result: OptimizationResponse | null;
   isPreviewMode: boolean;
+  shifts: readonly ShiftResponse[];
   onRun: () => void;
 }
 
@@ -40,11 +46,22 @@ export function OptimizationControls({
   error,
   result,
   isPreviewMode,
+  shifts,
   onRun,
 }: OptimizationControlsProps) {
   const statusInfo = result ? getSolverStatusInfo(result.solver_status) : null;
 
   const isRunDisabled = disabled || isOptimizing || openSlots <= 0 || isPreviewMode;
+
+  const hasValidSolution =
+    result?.solver_status === "OPTIMAL" || result?.solver_status === "FEASIBLE";
+
+  const canShowSummary =
+    !isOptimizing &&
+    !error &&
+    result !== null &&
+    result !== undefined &&
+    hasValidSolution;
 
   return (
     <Card>
@@ -58,13 +75,9 @@ export function OptimizationControls({
       <CardContent className="space-y-5">
         <div>
           <p className="text-sm text-slate-500">
-            {isPreviewMode 
-              ? `Preview active `
-              : "Open employee slots"
-            }
+            {isPreviewMode ? `Preview active ` : "Open employee slots"}
           </p>
 
-          
           <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
             {openSlots}
           </p>
@@ -117,8 +130,6 @@ export function OptimizationControls({
           </div>
         )}
 
-      
-
         {result && statusInfo && !isOptimizing && (
           <div
             role="status"
@@ -143,6 +154,31 @@ export function OptimizationControls({
             <p className="text-xs font-medium">No changes have been saved.</p>
           </div>
         )}
+        {canShowSummary && result && (
+          <div className="space-y-4 border-t border-slate-200 pt-4">
+            <OptimizationSummary result={result} />
+
+            <div className="border-t border-slate-200 pt-4">
+              <UnfilledShifts
+                unfilledShifts={result.unfilled_shifts}
+                shifts={shifts}
+                remainingOpenSlots={result.metrics.after.open_slots}
+              />
+            </div>
+          </div>
+        )}
+
+        {!isOptimizing &&
+          !error &&
+          result?.solver_status === "NO_CANDIDATES" && (
+            <div className="border-t border-slate-200 pt-4">
+              <UnfilledShifts
+                unfilledShifts={result.unfilled_shifts}
+                shifts={shifts}
+                remainingOpenSlots={result.metrics.before.open_slots}
+              />
+            </div>
+          )}
 
         <Button
           type="button"

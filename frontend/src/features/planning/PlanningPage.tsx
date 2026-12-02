@@ -236,7 +236,8 @@ export function PlanningPage() {
                     data.week_start !== weekStart
                   }
                   error={optimization.error}
-                  result={optimizationResult}
+                      result={optimizationResult}
+                      shifts={data.shifts}
                   onRun={handleRunOptimization}
                 />
               </aside>
@@ -244,7 +245,11 @@ export function PlanningPage() {
 
             <EmployeeWorkloads
               employees={data.employees}
-              workloads={activePreview?.workloads.after ?? data.workloads}
+                  workloads={
+                    activePreview?.workloads.after ??
+                    data.workloads
+                  }
+                  previousWorkloads={activePreview?.workloads.before}
             />
           </>
         ) : (
