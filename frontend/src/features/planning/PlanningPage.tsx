@@ -1,33 +1,31 @@
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { WifiOff, X } from "lucide-react";
 
+import { ApiError } from "@/api/errors";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { Button } from "@/components/ui/button";
 import { shiftWeek } from "@/utils/dates";
+
+import { ResetDemoDialog } from "@/features/demo/components/ResetDemoDialog";
+import { useResetDemo } from "@/features/demo/hooks/useResetDemo";
+
+import { OptimizationControls } from "@/features/optimization/components/OptimizationControls";
+import { PreviewBanner } from "@/features/optimization/components/PreviewBanner";
+import { useRunOptimization } from "@/features/optimization/hook/useRunOptimization";
+import { useApplyOptimization } from "@/features/optimization/hook/useApplyOptimization";
+import { canApplyOptimization } from "@/features/optimization/utils/solverStatus";
+import type { OptimizationResponse } from "@/features/optimization/types/optimization";
+
+import { planningKeys } from "./api/planningKeys";
+import { usePlanningBoard } from "./hooks/usePlanningBoard";
+
 import { PlanningMetrics } from "./components/PlanningMetrics";
 import { WeeklyCalendar } from "./components/WeeklyCalendar";
 import { EmployeeWorkloads } from "./components/EmployeeWorkloads";
-
 import { PlanningBoardLoading } from "./components/PlanningBoardLoading";
 import { PlanningBoardError } from "./components/PlanningBoardError";
-
-import { OptimizationControls } from "@/features/optimization/components/OptimizationControls";
-
-import { usePlanningBoard } from "./hooks/usePlanningBoard";
-import { useRunOptimization } from "../optimization/hook/useRunOptimization";
-import type { OptimizationResponse } from "@/features/optimization/types/optimization";
-
-import { canApplyOptimization } from "@/features/optimization/utils/solverStatus";
-import { PreviewBanner } from "@/features/optimization/components/PreviewBanner";
-import { Button } from "@/components/ui/button";
-
-import { useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "@/api/errors";
-import { planningKeys } from "./api/planningKeys";
-import { useApplyOptimization } from "@/features/optimization/hook/useApplyOptimization";
-
-import { useResetDemo } from "@/features/demo/hooks/useResetDemo";
-import { ResetDemoDialog } from "@/features/demo/components/ResetDemoDialog";
-
-import { WifiOff, X } from "lucide-react";import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
+import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
 
 interface OptimizationPreview {
   result: OptimizationResponse;
@@ -43,7 +41,7 @@ const DEMO_WEEK_START = "2026-11-30";
 
 export function PlanningPage() {
   const queryClient = useQueryClient();
-  const applyMutation = useApplyOptimization();
+  const applyOptimizationMutation = useApplyOptimization();
   const [isApplying, setIsApplying] = useState(false);
   const [operationFeedback, setOperationFeedback] =
     useState<OperationFeedback | null>(null);
@@ -52,11 +50,11 @@ export function PlanningPage() {
 
   const [optimizationPreview, setOptimizationPreview] =
     useState<OptimizationPreview | null>(null);
-  const optimization = useRunOptimization();
-  const optimizationLock = useRef(false);
-  const isOptimizing = optimization.isPending;
+  const runOptimizationMutation = useRunOptimization();
+  const operationLock = useRef(false);
+  const isOptimizing = runOptimizationMutation.isPending;
 
-  const resetMutation = useResetDemo();
+  const resetDemoMutation = useResetDemo();
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
@@ -90,73 +88,66 @@ export function PlanningPage() {
   const isPreviewMode = activePreview !== null;
   const isPreviewStale = optimizationPreview !== null && activePreview === null;
   const optimizationResult =
-    !isPreviewStale && optimization.data?.week_start === weekStart
-      ? optimization.data
+    !isPreviewStale && runOptimizationMutation.data?.week_start === weekStart
+      ? runOptimizationMutation.data
       : null;
 
-  // Handlers for week navigation and optimization actions
-  function handlePreviousWeek() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isPreviewMode ||
-      isResetDialogOpen
-    ) {
+  // IS DISABLED FLAGS
+  const isInteractionBlocked = isOperationPending || isResetDialogOpen;
+  const isNavigationDisabled = isInteractionBlocked || isPreviewMode;
+  const isOptimizationDisabled =
+    isInteractionBlocked ||
+    isPreviewMode ||
+    isPreviewStale ||
+    isPlanningDataUnavailable ||
+    !data ||
+    data.metrics.open_slots <= 0;
+  const isApplyDisabled =
+    isInteractionBlocked ||
+    isPlanningDataUnavailable ||
+    !activePreview ||
+    !canApplyOptimization(activePreview);
+  const isDiscardDisabled = isInteractionBlocked;
+
+  const isResetDisabled = isInteractionBlocked || isFetching;
+
+  const isResetConfirmationDisabled =
+    isOperationPending || isFetching || !isResetDialogOpen;
+
+  const isRetryDisabled =
+    isInteractionBlocked || isPreviewMode || isFetching || isPaused;
+
+  function clearOptimizationState(): void {
+    setOptimizationPreview(null);
+    runOptimizationMutation.reset();
+    applyOptimizationMutation.reset();
+  }
+
+  function handleWeekChange(direction: -1 | 1) {
+    if (operationLock.current || isNavigationDisabled) {
       return;
     }
 
-    setOptimizationPreview(null);
+    clearOptimizationState();
     setOperationFeedback(null);
 
-    applyMutation.reset();
-    optimization.reset();
-
-    setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
+    setWeekStart((currentWeek) => shiftWeek(currentWeek, direction));
   }
 
-  function handleNextWeek() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isPreviewMode ||
-      isResetDialogOpen
-    ) {
-      return;
-    }
-
-    setOptimizationPreview(null);
-    setOperationFeedback(null);
-
-    applyMutation.reset();
-    optimization.reset();
-
-    setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
-  }
-
-  // Handler for running optimization
   async function handleRunOptimization() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isPreviewMode ||
-      isPreviewStale ||
-      isResetDialogOpen ||
-      isPlanningDataUnavailable ||
-      !data ||
-      data.metrics.open_slots <= 0
-    ) {
+    if (operationLock.current || isOptimizationDisabled) {
       return;
     }
 
-    optimizationLock.current = true;
+    operationLock.current = true;
     setOperationFeedback(null);
     setOptimizationPreview(null);
-    applyMutation.reset();
+    applyOptimizationMutation.reset();
 
     const sourceDataUpdatedAt = dataUpdatedAt;
 
     try {
-      const result = await optimization.mutateAsync({
+      const result = await runOptimizationMutation.mutateAsync({
         week_start: weekStart,
       });
 
@@ -169,23 +160,16 @@ export function PlanningPage() {
     } catch {
       // The mutation exposes the normalized error.
     } finally {
-      optimizationLock.current = false;
+      operationLock.current = false;
     }
   }
 
   async function handleApplyOptimization() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isResetDialogOpen ||
-      isPlanningDataUnavailable ||
-      !activePreview ||
-      !canApplyOptimization(activePreview)
-    ) {
+    if (operationLock.current || isApplyDisabled || !activePreview) {
       return;
     }
 
-    optimizationLock.current = true;
+    operationLock.current = true;
     setIsApplying(true);
     setOperationFeedback(null);
 
@@ -198,13 +182,13 @@ export function PlanningPage() {
       let createdCount: number;
 
       try {
-        const result = await applyMutation.mutateAsync(request);
+        const result = await applyOptimizationMutation.mutateAsync(request);
 
         createdCount = result.created_count;
       } catch (error: unknown) {
         // The old preview must not be submitted again.
         setOptimizationPreview(null);
-        optimization.reset();
+        runOptimizationMutation.reset();
 
         const apiError = error instanceof ApiError ? error : null;
 
@@ -250,7 +234,7 @@ export function PlanningPage() {
 
       // The backend confirmed the write.
       setOptimizationPreview(null);
-      optimization.reset();
+      runOptimizationMutation.reset();
 
       const refreshed = await refreshPlanningBoard();
 
@@ -283,7 +267,7 @@ export function PlanningPage() {
         message: `${createdCount} assignments successfully saved.`,
       });
     } finally {
-      optimizationLock.current = false;
+      operationLock.current = false;
       setIsApplying(false);
     }
   }
@@ -304,23 +288,16 @@ export function PlanningPage() {
   }
 
   function handleDiscardPreview() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isResetDialogOpen
-    ) {
+    if (operationLock.current || isDiscardDisabled) {
       return;
     }
 
-    setOptimizationPreview(null);
+    clearOptimizationState();
     setOperationFeedback(null);
-
-    optimization.reset();
-    applyMutation.reset();
   }
 
   function handleOpenResetDialog() {
-    if (optimizationLock.current || isOperationPending || isFetching) {
+    if (operationLock.current || isResetDisabled) {
       return;
     }
 
@@ -328,16 +305,11 @@ export function PlanningPage() {
   }
 
   async function handleResetDemo() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isFetching ||
-      !isResetDialogOpen
-    ) {
+    if (operationLock.current || isResetConfirmationDisabled) {
       return;
     }
 
-    optimizationLock.current = true;
+    operationLock.current = true;
 
     setIsResetting(true);
     setOperationFeedback(null);
@@ -347,18 +319,15 @@ export function PlanningPage() {
       let resetError: unknown = null;
 
       try {
-        await resetMutation.mutateAsync();
+        await resetDemoMutation.mutateAsync();
 
         resetConfirmed = true;
       } catch (error: unknown) {
         resetError = error;
       }
 
-      // Existing proposals may no longer be valid.
-      setOptimizationPreview(null);
-
-      optimization.reset();
-      applyMutation.reset();
+      // Reset invalidates all existing optimization proposals.
+      clearOptimizationState();
 
       const refreshed = await refreshPlanningBoard();
 
@@ -396,7 +365,7 @@ export function PlanningPage() {
           : `${apiError.message} Unable to refresh the schedule.`,
       });
     } finally {
-      optimizationLock.current = false;
+      operationLock.current = false;
 
       setIsResetting(false);
       setIsResetDialogOpen(false);
@@ -404,14 +373,7 @@ export function PlanningPage() {
   }
 
   function handleRetryPlanningBoard() {
-    if (
-      optimizationLock.current ||
-      isOperationPending ||
-      isResetDialogOpen ||
-      isPreviewMode ||
-      isFetching ||
-      isPaused
-    ) {
+    if (operationLock.current || isRetryDisabled) {
       return;
     }
 
@@ -422,13 +384,11 @@ export function PlanningPage() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppHeader
         weekStart={weekStart}
-        onPreviousWeek={handlePreviousWeek}
-        onNextWeek={handleNextWeek}
-        isNavigationDisabled={
-          isOperationPending || isPreviewMode || isResetDialogOpen
-        }
+        onPreviousWeek={() => handleWeekChange(-1)}
+        onNextWeek={() => handleWeekChange(1)}
+        isNavigationDisabled={isNavigationDisabled}
         onResetDemo={handleOpenResetDialog}
-        resetDisabled={isOperationPending || isFetching || isResetDialogOpen}
+        resetDisabled={isResetDisabled}
       />
 
       <ResetDemoDialog
@@ -482,7 +442,7 @@ export function PlanningPage() {
             <Button
               variant="outline"
               onClick={handleDiscardPreview}
-              disabled={isOperationPending || isResetDialogOpen}
+              disabled={isDiscardDisabled}
             >
               Dismiss
             </Button>
@@ -517,9 +477,7 @@ export function PlanningPage() {
               isFetching={isFetching}
               isError={isError}
               isPaused={isPaused}
-              retryDisabled={
-                isOperationPending || isResetDialogOpen || isPreviewMode
-              }
+              retryDisabled={isRetryDisabled}
               onRetry={handleRetryPlanningBoard}
             />
 
@@ -546,11 +504,7 @@ export function PlanningPage() {
                     isApplying={isApplying}
                     onApply={handleApplyOptimization}
                     onDiscard={handleDiscardPreview}
-                    applyDisabled={
-                      isPlanningDataUnavailable ||
-                      isResetting ||
-                      isResetDialogOpen
-                    }
+                    applyDisabled={isApplyDisabled}
                   />
                 )}
 
@@ -574,13 +528,8 @@ export function PlanningPage() {
                   openSlots={data.metrics.open_slots}
                   isOptimizing={isOptimizing}
                   isPreviewMode={isPreviewMode}
-                  disabled={
-                    isOperationPending ||
-                    isResetDialogOpen ||
-                    isPreviewStale ||
-                    isPlanningDataUnavailable
-                  }
-                  error={optimization.error}
+                  disabled={isOptimizationDisabled}
+                  error={runOptimizationMutation.error}
                   result={optimizationResult}
                   shifts={data.shifts}
                   onRun={handleRunOptimization}

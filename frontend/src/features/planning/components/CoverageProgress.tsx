@@ -31,7 +31,7 @@ export function CoverageProgress({
             <p className="text-sm text-slate-500">Shift coverage</p>
 
             <p className="mt-1 text-3xl font-semibold text-slate-900">
-              {hasRequiredSlots ? formatPercentage(fillRate) : "—"}
+              {hasRequiredSlots ? formatPercentage(fillRate) : "-"}
             </p>
 
             <p className="mt-1 text-sm text-slate-500">
