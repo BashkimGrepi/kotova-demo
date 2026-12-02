@@ -19,14 +19,34 @@ import { canApplyOptimization } from "@/features/optimization/utils/solverStatus
 import { PreviewBanner } from "@/features/optimization/components/PreviewBanner";
 import { Button } from "@/components/ui/button";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/api/errors";
+import { planningKeys } from "./api/planningKeys";
+import { useApplyOptimization } from "@/features/optimization/hook/useApplyOptimization";
+
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
 }
 
+interface ApplyFeedback {
+  type: "success" | "warning" | "error";
+  message: string;
+}
+
 const DEMO_WEEK_START = "2026-11-30";
 
 export function PlanningPage() {
+  const queryClient = useQueryClient();
+
+  const applyMutation = useApplyOptimization();
+
+  const [isApplying, setIsApplying] = useState(false);
+
+  const [applyFeedback, setApplyFeedback] = useState<ApplyFeedback | null>(
+    null,
+  );
+
   const [optimizationPreview, setOptimizationPreview] =
     useState<OptimizationPreview | null>(null);
   const [weekStart, setWeekStart] = useState(DEMO_WEEK_START);
@@ -46,7 +66,7 @@ export function PlanningPage() {
     refetch,
   } = usePlanningBoard(
     weekStart,
-    !isOptimizing && optimizationPreview === null,
+    !isOptimizing && !isApplying && optimizationPreview === null,
   );
 
   const activePreview =
@@ -67,19 +87,23 @@ export function PlanningPage() {
 
   // Handlers for week navigation and optimization actions
   function handlePreviousWeek() {
-    if (optimizationLock.current || optimization.isPending) {
+    if (optimizationLock.current || optimization.isPending || isApplying) {
       return;
     }
     setOptimizationPreview(null);
+    setApplyFeedback(null);
+    applyMutation.reset();
     optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
   }
 
   function handleNextWeek() {
-    if (optimizationLock.current || optimization.isPending) {
+    if (optimizationLock.current || optimization.isPending || isApplying) {
       return;
     }
     setOptimizationPreview(null);
+    setApplyFeedback(null);
+    applyMutation.reset();
     optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
   }
@@ -91,6 +115,7 @@ export function PlanningPage() {
       optimization.isPending ||
       isPreviewMode ||
       isFetching ||
+      isApplying ||
       !data ||
       data.week_start !== weekStart ||
       data.metrics.open_slots <= 0
@@ -99,7 +124,9 @@ export function PlanningPage() {
     }
 
     optimizationLock.current = true;
+    setApplyFeedback(null);
     setOptimizationPreview(null);
+    applyMutation.reset();
 
     const sourceDataUpdatedAt = dataUpdatedAt;
 
@@ -121,14 +148,148 @@ export function PlanningPage() {
     }
   }
 
-  function handleDiscardPreview() {
-    if (optimizationLock.current || optimization.isPending) {
+  async function handleApplyOptimization() {
+    if (
+      optimizationLock.current ||
+      isApplying ||
+      isOptimizing ||
+      isFetching ||
+      isError ||
+      !activePreview ||
+      !canApplyOptimization(activePreview)
+    ) {
       return;
     }
 
-    setOptimizationPreview(null);
-    optimization.reset();
+    optimizationLock.current = true;
+    setIsApplying(true);
+    setApplyFeedback(null);
+
+    const request = {
+      week_start: activePreview.week_start,
+      proposed_assignments: activePreview.proposed_assignments,
+    };
+
+    try {
+      let createdCount: number;
+
+      try {
+        const result = await applyMutation.mutateAsync(request);
+
+        createdCount = result.created_count;
+      } catch (error: unknown) {
+        // The old preview must not be submitted again.
+        setOptimizationPreview(null);
+        optimization.reset();
+
+        const apiError = error instanceof ApiError ? error : null;
+
+        const isStalePreview =
+          apiError?.status === 409 || apiError?.status === 404;
+
+        const isUncertainOutcome =
+          !apiError || apiError.status === undefined || apiError.status >= 500;
+
+        const refreshed = await refreshPlanningBoard();
+
+        if (isStalePreview) {
+          setApplyFeedback({
+            type: "warning",
+            message: refreshed
+              ? `${apiError.message} The schedule has been refreshed. Run optimization again.`
+              : `${apiError.message} Unable to refresh the schedule. Reload the planning board before optimizing again.`,
+          });
+
+          return;
+        }
+
+        if (isUncertainOutcome) {
+          setApplyFeedback({
+            type: "warning",
+            message: refreshed
+              ? "The save result could not be confirmed. The schedule has been refreshed. Review the current assignments before running optimization again."
+              : "The save result could not be confirmed, and the schedule could not be refreshed. Reload the planning board before continuing.",
+          });
+
+          return;
+        }
+
+        setApplyFeedback({
+          type: "error",
+          message: refreshed
+            ? apiError.message
+            : `${apiError.message} Unable to refresh the schedule.`,
+        });
+
+        return;
+      }
+
+      // The backend confirmed the write.
+      setOptimizationPreview(null);
+      optimization.reset();
+
+      const refreshed = await refreshPlanningBoard();
+
+      if (!refreshed) {
+        setApplyFeedback({
+          type: "warning",
+          message:
+            `${createdCount} assignments were saved, ` +
+            "but the schedule could not be refreshed. " +
+            "Reload the planning board.",
+        });
+
+        return;
+      }
+
+      if (createdCount !== request.proposed_assignments.length) {
+        setApplyFeedback({
+          type: "warning",
+          message:
+            `The backend reported ${createdCount} saved ` +
+            `assignments instead of ${request.proposed_assignments.length}. ` +
+            "Review the refreshed schedule.",
+        });
+
+        return;
+      }
+
+      setApplyFeedback({
+        type: "success",
+        message: `${createdCount} assignments successfully saved.`,
+      });
+    } finally {
+      optimizationLock.current = false;
+      setIsApplying(false);
+    }
   }
+
+  async function refreshPlanningBoard(): Promise<boolean> {
+    try {
+      await queryClient.invalidateQueries({
+        queryKey: planningKeys.all,
+        refetchType: "none",
+      });
+
+      const refreshed = await refetch();
+
+      return refreshed.isSuccess;
+    } catch {
+      return false;
+    }
+  }
+
+function handleDiscardPreview() {
+  if (optimizationLock.current || isOptimizing || isApplying) {
+    return;
+  }
+
+  setOptimizationPreview(null);
+  setApplyFeedback(null);
+
+  optimization.reset();
+  applyMutation.reset();
+}
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -136,10 +297,24 @@ export function PlanningPage() {
         weekStart={weekStart}
         onPreviousWeek={handlePreviousWeek}
         onNextWeek={handleNextWeek}
-        isNavigationDisabled={isPending || isOptimizing}
+        isNavigationDisabled={isPending || isOptimizing || isApplying}
       />
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
+        {applyFeedback && (
+          <div
+            role={applyFeedback.type === "success" ? "status" : "alert"}
+            className={`mb-4 rounded-lg border p-4 text-sm ${
+              applyFeedback.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : applyFeedback.type === "warning"
+                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                  : "border-red-200 bg-red-50 text-red-800"
+            }`}
+          >
+            {applyFeedback.message}
+          </div>
+        )}
         {isPending ? (
           <PlanningBoardLoading />
         ) : isError ? (
@@ -188,6 +363,8 @@ export function PlanningPage() {
                 {activePreview && (
                   <PreviewBanner
                     proposedCount={activePreview.proposed_assignments.length}
+                    isApplying={isApplying}
+                    onApply={handleApplyOptimization}
                     onDiscard={handleDiscardPreview}
                   />
                 )}
@@ -233,11 +410,12 @@ export function PlanningPage() {
                     isFetching ||
                     isError ||
                     isPreviewStale ||
+                    isApplying ||
                     data.week_start !== weekStart
                   }
                   error={optimization.error}
-                      result={optimizationResult}
-                      shifts={data.shifts}
+                  result={optimizationResult}
+                  shifts={data.shifts}
                   onRun={handleRunOptimization}
                 />
               </aside>
@@ -245,11 +423,8 @@ export function PlanningPage() {
 
             <EmployeeWorkloads
               employees={data.employees}
-                  workloads={
-                    activePreview?.workloads.after ??
-                    data.workloads
-                  }
-                  previousWorkloads={activePreview?.workloads.before}
+              workloads={activePreview?.workloads.after ?? data.workloads}
+              previousWorkloads={activePreview?.workloads.before}
             />
           </>
         ) : (

@@ -1,19 +1,24 @@
-import { Eye, X } from "lucide-react";
+import { Eye, Check, X, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 interface PreviewBannerProps {
   proposedCount: number;
+  isApplying: boolean;
+  onApply: () => void;
   onDiscard: () => void;
 }
 
 export function PreviewBanner({
   proposedCount,
+  isApplying,
+  onApply,
   onDiscard,
 }: PreviewBannerProps) {
   return (
     <section
       aria-label="Optimization preview"
+      aria-busy={isApplying}
       className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4"
     >
       <div className="flex items-start gap-3">
@@ -27,20 +32,39 @@ export function PreviewBanner({
             Optimization preview
           </h2>
 
-          <p className="text-sm text-blue-700">
-            {proposedCount} proposed{" "}
-            {proposedCount === 1 ? "assignment" : "assignments"}. The schedule,
-            metrics and workloads show the proposed plan.
+          <p className="text-sm text-blue-800">
+            {proposedCount} proposed assignments. The schedule, metrics and
+            workloads show the proposed plan.
           </p>
 
-          <p className="text-xs text-slate-600">No changes have been saved.</p>
+          <p className="text-xs text-blue-700">
+            {isApplying
+              ? "Saving assignments and refreshing the schedule..."
+              : "No changes have been saved."}
+          </p>
         </div>
       </div>
 
-      <Button type="button" variant="outline" onClick={onDiscard}>
-        <X className="size-4" aria-hidden="true" />
-        Discard preview
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={onDiscard} disabled={isApplying}>
+          <X className="size-4" aria-hidden="true" />
+          Discard
+        </Button>
+
+        <Button
+          onClick={onApply}
+          disabled={isApplying || proposedCount === 0}
+          className="bg-blue-600 text-white hover:bg-blue-700"
+        >
+          {isApplying ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Check className="size-4" aria-hidden="true" />
+          )}
+
+          {isApplying ? "Applying..." : `Apply ${proposedCount} assignments`}
+        </Button>
+      </div>
     </section>
   );
 }
