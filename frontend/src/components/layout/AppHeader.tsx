@@ -11,6 +11,8 @@ interface AppHeaderProps {
   onPreviousWeek: () => void;
   onNextWeek: () => void;
   isNavigationDisabled: boolean;
+  onResetDemo: () => void;
+  resetDisabled?: boolean;
 }
 
 
@@ -20,6 +22,8 @@ export function AppHeader({
   onPreviousWeek,
   onNextWeek,
   isNavigationDisabled,
+  onResetDemo,
+  resetDisabled = false,
 }: AppHeaderProps) {
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -47,9 +51,12 @@ export function AppHeader({
               disabled={isNavigationDisabled}
             />
           </div>
-
-          <Button variant="outline" disabled>
-            <RotateCcw className="size-4" />
+          <Button
+            variant="outline"
+            onClick={onResetDemo}
+            disabled={resetDisabled}
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
             Reset demo
           </Button>
         </div>

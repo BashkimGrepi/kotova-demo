@@ -24,12 +24,15 @@ import { ApiError } from "@/api/errors";
 import { planningKeys } from "./api/planningKeys";
 import { useApplyOptimization } from "@/features/optimization/hook/useApplyOptimization";
 
+import { useResetDemo } from "@/features/demo/hooks/useResetDemo";
+import { ResetDemoDialog } from "@/features/demo/components/ResetDemoDialog";
+
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
 }
 
-interface ApplyFeedback {
+interface OperationFeedback {
   type: "success" | "warning" | "error";
   message: string;
 }
@@ -38,24 +41,25 @@ const DEMO_WEEK_START = "2026-11-30";
 
 export function PlanningPage() {
   const queryClient = useQueryClient();
-
   const applyMutation = useApplyOptimization();
-
   const [isApplying, setIsApplying] = useState(false);
+  const [operationFeedback, setOperationFeedback] =
+    useState<OperationFeedback | null>(null);
 
-  const [applyFeedback, setApplyFeedback] = useState<ApplyFeedback | null>(
-    null,
-  );
+  const [weekStart, setWeekStart] = useState(DEMO_WEEK_START);
 
   const [optimizationPreview, setOptimizationPreview] =
     useState<OptimizationPreview | null>(null);
-  const [weekStart, setWeekStart] = useState(DEMO_WEEK_START);
   const optimization = useRunOptimization();
-
   const optimizationLock = useRef(false);
-
   const isOptimizing = optimization.isPending;
 
+  
+  const resetMutation = useResetDemo();
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  
+  const isOperationPending = isOptimizing || isApplying || isResetting;
   const {
     data,
     isPending,
@@ -66,7 +70,7 @@ export function PlanningPage() {
     refetch,
   } = usePlanningBoard(
     weekStart,
-    !isOptimizing && !isApplying && optimizationPreview === null,
+    !isOperationPending && optimizationPreview === null,
   );
 
   const activePreview =
@@ -76,9 +80,7 @@ export function PlanningPage() {
     !isError
       ? optimizationPreview.result
       : null;
-
   const isPreviewMode = activePreview !== null;
-
   const isPreviewStale = optimizationPreview !== null && activePreview === null;
   const optimizationResult =
     !isPreviewStale && optimization.data?.week_start === weekStart
@@ -87,22 +89,30 @@ export function PlanningPage() {
 
   // Handlers for week navigation and optimization actions
   function handlePreviousWeek() {
-    if (optimizationLock.current || optimization.isPending || isApplying) {
+    if (optimizationLock.current ||
+      optimization.isPending ||
+      isResetting || 
+      isResetDialogOpen
+    ) {
       return;
     }
     setOptimizationPreview(null);
-    setApplyFeedback(null);
+    setOperationFeedback(null);
     applyMutation.reset();
     optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
   }
 
   function handleNextWeek() {
-    if (optimizationLock.current || optimization.isPending || isApplying) {
+    if (optimizationLock.current ||
+      optimization.isPending ||
+      isResetting ||
+      isResetDialogOpen
+    ) {
       return;
     }
     setOptimizationPreview(null);
-    setApplyFeedback(null);
+    setOperationFeedback(null);
     applyMutation.reset();
     optimization.reset();
     setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
@@ -115,8 +125,10 @@ export function PlanningPage() {
       optimization.isPending ||
       isPreviewMode ||
       isFetching ||
-      isApplying ||
       !data ||
+      isResetDialogOpen ||
+      isApplying ||
+      isOperationPending ||
       data.week_start !== weekStart ||
       data.metrics.open_slots <= 0
     ) {
@@ -124,7 +136,7 @@ export function PlanningPage() {
     }
 
     optimizationLock.current = true;
-    setApplyFeedback(null);
+    setOperationFeedback(null);
     setOptimizationPreview(null);
     applyMutation.reset();
 
@@ -151,8 +163,9 @@ export function PlanningPage() {
   async function handleApplyOptimization() {
     if (
       optimizationLock.current ||
-      isApplying ||
-      isOptimizing ||
+      isResetDialogOpen ||
+      isResetting ||
+      isOperationPending ||
       isFetching ||
       isError ||
       !activePreview ||
@@ -163,7 +176,7 @@ export function PlanningPage() {
 
     optimizationLock.current = true;
     setIsApplying(true);
-    setApplyFeedback(null);
+    setOperationFeedback(null);
 
     const request = {
       week_start: activePreview.week_start,
@@ -193,7 +206,7 @@ export function PlanningPage() {
         const refreshed = await refreshPlanningBoard();
 
         if (isStalePreview) {
-          setApplyFeedback({
+          setOperationFeedback({
             type: "warning",
             message: refreshed
               ? `${apiError.message} The schedule has been refreshed. Run optimization again.`
@@ -204,7 +217,7 @@ export function PlanningPage() {
         }
 
         if (isUncertainOutcome) {
-          setApplyFeedback({
+          setOperationFeedback({
             type: "warning",
             message: refreshed
               ? "The save result could not be confirmed. The schedule has been refreshed. Review the current assignments before running optimization again."
@@ -214,7 +227,7 @@ export function PlanningPage() {
           return;
         }
 
-        setApplyFeedback({
+        setOperationFeedback({
           type: "error",
           message: refreshed
             ? apiError.message
@@ -231,7 +244,7 @@ export function PlanningPage() {
       const refreshed = await refreshPlanningBoard();
 
       if (!refreshed) {
-        setApplyFeedback({
+        setOperationFeedback({
           type: "warning",
           message:
             `${createdCount} assignments were saved, ` +
@@ -243,7 +256,7 @@ export function PlanningPage() {
       }
 
       if (createdCount !== request.proposed_assignments.length) {
-        setApplyFeedback({
+        setOperationFeedback({
           type: "warning",
           message:
             `The backend reported ${createdCount} saved ` +
@@ -254,7 +267,7 @@ export function PlanningPage() {
         return;
       }
 
-      setApplyFeedback({
+      setOperationFeedback({
         type: "success",
         message: `${createdCount} assignments successfully saved.`,
       });
@@ -279,17 +292,105 @@ export function PlanningPage() {
     }
   }
 
-function handleDiscardPreview() {
-  if (optimizationLock.current || isOptimizing || isApplying) {
-    return;
+  function handleDiscardPreview() {
+    if (optimizationLock.current ||
+      isOperationPending ||
+      isResetting ||
+      isResetDialogOpen) {
+      return;
+    }
+
+    setOptimizationPreview(null);
+    setOperationFeedback(null);
+
+    optimization.reset();
+    applyMutation.reset();
   }
 
-  setOptimizationPreview(null);
-  setApplyFeedback(null);
 
-  optimization.reset();
-  applyMutation.reset();
-}
+  function handleOpenResetDialog() {
+    if (optimizationLock.current || isOperationPending || isFetching) {
+      return;
+    }
+
+    setIsResetDialogOpen(true);
+  }
+
+  async function handleResetDemo() {
+    if (
+      optimizationLock.current ||
+      isOperationPending ||
+      isFetching ||
+      !isResetDialogOpen
+    ) {
+      return;
+    }
+
+    optimizationLock.current = true;
+
+    setIsResetting(true);
+    setOperationFeedback(null);
+
+    try {
+      let resetConfirmed = false;
+      let resetError: unknown = null;
+
+      try {
+        await resetMutation.mutateAsync();
+
+        resetConfirmed = true;
+      } catch (error: unknown) {
+        resetError = error;
+      }
+
+      // Existing proposals may no longer be valid.
+      setOptimizationPreview(null);
+
+      optimization.reset();
+      applyMutation.reset();
+
+      const refreshed = await refreshPlanningBoard();
+
+      if (resetConfirmed) {
+        setOperationFeedback({
+          type: refreshed ? "success" : "warning",
+          message: refreshed
+            ? "Demo data successfully restored."
+            : "Demo data was restored, but the schedule could not be refreshed. Reload the planning board.",
+        });
+
+        return;
+      }
+
+      const apiError = resetError instanceof ApiError ? resetError : null;
+
+      const isUncertainOutcome =
+        !apiError || apiError.status === undefined || apiError.status >= 500;
+
+      if (isUncertainOutcome) {
+        setOperationFeedback({
+          type: "warning",
+          message: refreshed
+            ? "The reset result could not be confirmed. Review the refreshed schedule before continuing."
+            : "The reset result could not be confirmed, and the schedule could not be refreshed. Reload the planning board.",
+        });
+
+        return;
+      }
+
+      setOperationFeedback({
+        type: "error",
+        message: refreshed
+          ? apiError.message
+          : `${apiError.message} Unable to refresh the schedule.`,
+      });
+    } finally {
+      optimizationLock.current = false;
+
+      setIsResetting(false);
+      setIsResetDialogOpen(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -297,22 +398,38 @@ function handleDiscardPreview() {
         weekStart={weekStart}
         onPreviousWeek={handlePreviousWeek}
         onNextWeek={handleNextWeek}
-        isNavigationDisabled={isPending || isOptimizing || isApplying}
+        isNavigationDisabled={
+          isPending ||
+          isOptimizing ||
+          isApplying ||
+          isResetting ||
+          isResetDialogOpen ||
+          isOperationPending
+        }
+        onResetDemo={handleOpenResetDialog}
+        resetDisabled={isOperationPending || isFetching || isResetDialogOpen}
+      />
+
+      <ResetDemoDialog
+        open={isResetDialogOpen}
+        isResetting={isResetting}
+        onOpenChange={setIsResetDialogOpen}
+        onConfirm={handleResetDemo}
       />
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
-        {applyFeedback && (
+        {operationFeedback && (
           <div
-            role={applyFeedback.type === "success" ? "status" : "alert"}
+            role={operationFeedback.type === "success" ? "status" : "alert"}
             className={`mb-4 rounded-lg border p-4 text-sm ${
-              applyFeedback.type === "success"
+              operationFeedback.type === "success"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : applyFeedback.type === "warning"
+                : operationFeedback.type === "warning"
                   ? "border-amber-200 bg-amber-50 text-amber-800"
                   : "border-red-200 bg-red-50 text-red-800"
             }`}
           >
-            {applyFeedback.message}
+            {operationFeedback.message}
           </div>
         )}
         {isPending ? (
@@ -407,10 +524,11 @@ function handleDiscardPreview() {
                   isOptimizing={isOptimizing}
                   isPreviewMode={isPreviewMode}
                   disabled={
+                    isOperationPending ||
+                    isResetDialogOpen ||
                     isFetching ||
                     isError ||
                     isPreviewStale ||
-                    isApplying ||
                     data.week_start !== weekStart
                   }
                   error={optimization.error}
