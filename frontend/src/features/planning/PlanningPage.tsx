@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/AppHeader";
-
+import { shiftWeek } from "@/utils/dates";
 import { PlanningMetrics } from "./components/PlanningMetrics";
 import { WeeklyCalendar } from "./components/WeeklyCalendar";
 import { EmployeeWorkloads } from "./components/EmployeeWorkloads";
@@ -16,14 +16,27 @@ import { usePlanningBoard } from "./hooks/usePlanningBoard";
 const DEMO_WEEK_START = "2026-11-30";
 
 export function PlanningPage() {
-  const [weekStart] = useState(DEMO_WEEK_START);
+  const [weekStart, setWeekStart] = useState(DEMO_WEEK_START);
 
   const { data, isPending, isError, error, isFetching, refetch } =
     usePlanningBoard(weekStart);
 
+  function handlePreviousWeek() {
+    setWeekStart((currentWeek) => shiftWeek(currentWeek, -1));
+  }
+
+  function handleNextWeek() {
+    setWeekStart((currentWeek) => shiftWeek(currentWeek, 1));
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
+      <AppHeader
+        weekStart={weekStart}
+        onPreviousWeek={handlePreviousWeek}
+        onNextWeek={handleNextWeek}
+        navigationDisabled={isPending}
+      />
 
       <main className="mx-auto max-w-[1920px] space-y-6 px-6 py-6">
         {isPending ? (
@@ -38,18 +51,36 @@ export function PlanningPage() {
           />
         ) : data ? (
           <>
-            <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
-              <p className="font-medium text-slate-900">Planning data loaded</p>
+            {data.shifts.length === 0 && (
+              <div
+                role="status"
+                className="rounded-lg border border-slate-200 bg-white p-4"
+              >
+                <p className="font-medium text-slate-900">
+                  No shifts scheduled
+                </p>
 
-              <p className="mt-1 text-slate-600">
-                Week: {data.week_start} – {data.week_end}
-              </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  There are no scheduled shifts for this week.
+                </p>
+              </div>
+            )}
+            {data.shifts.length > 0 && (
+              <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+                <p className="font-medium text-slate-900">
+                  Planning data loaded
+                </p>
 
-              <p className="mt-1 text-slate-600">
-                {data.shifts.length} shifts · {data.employees.length} employees
-                · {data.metrics.open_slots} open slots
-              </p>
-            </div>
+                <p className="mt-1 text-slate-600">
+                  Week: {data.week_start} – {data.week_end}
+                </p>
+
+                <p className="mt-1 text-slate-600">
+                  {data.shifts.length} shifts · {data.employees.length}{" "}
+                  employees · {data.metrics.open_slots} open slots
+                </p>
+              </div>
+            )}
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">

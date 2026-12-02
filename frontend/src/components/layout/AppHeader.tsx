@@ -1,13 +1,26 @@
 import {
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   RotateCcw,
 } from "lucide-react";
-
+import { WeekNavigator } from "@/features/planning/components/WeekNavigator";
 import { Button } from "@/components/ui/button";
 
-export function AppHeader() {
+
+interface AppHeaderProps {
+  weekStart: string;
+  onPreviousWeek: () => void;
+  onNextWeek: () => void;
+  navigationDisabled?: boolean;
+}
+
+
+    
+export function AppHeader({
+  weekStart,
+  onPreviousWeek,
+  onNextWeek,
+  navigationDisabled = false,
+}: AppHeaderProps) {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-4 px-6 py-4">
@@ -27,31 +40,12 @@ export function AppHeader() {
 
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Previous week"
-              disabled
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-
-            <div className="min-w-32 text-center">
-              <p className="text-sm font-semibold text-slate-900">
-                Planning week
-              </p>
-
-              <p className="text-xs text-slate-500">Not selected</p>
-            </div>
-
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Next week"
-              disabled
-            >
-              <ChevronRight className="size-4" />
-            </Button>
+            <WeekNavigator
+              weekStart={weekStart}
+              onPreviousWeek={onPreviousWeek}
+              onNextWeek={onNextWeek}
+              disabled={navigationDisabled}
+            />
           </div>
 
           <Button variant="outline" disabled>
