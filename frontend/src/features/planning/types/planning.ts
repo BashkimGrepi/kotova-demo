@@ -70,3 +70,14 @@ export interface PlanningBoardResponse {
   workloads: EmployeeWorkload[];
   metrics: PlanningMetrics;
 }
+
+export interface PlanningMetrics {
+  total_shifts: number;
+  fully_filled_shifts: number;
+  partially_filled_shifts: number;
+  open_shifts: number;
+  required_slots: number;
+  assigned_slots: number;
+  open_slots: number;
+  fill_rate: number;
+}
