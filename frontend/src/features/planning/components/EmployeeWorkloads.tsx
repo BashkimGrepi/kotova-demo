@@ -11,6 +11,7 @@ import { EmployeeWorkloadRow } from "./EmployeeWorkloadRow";
 interface EmployeeWorkloadsProps {
   employees: readonly EmployeeResponse[];
   workloads: readonly EmployeeWorkload[];
+  previousWorkloads?: readonly EmployeeWorkload[];
 }
 
 const employeeNameCollator = new Intl.Collator("fi-FI");
@@ -18,9 +19,20 @@ const employeeNameCollator = new Intl.Collator("fi-FI");
 export function EmployeeWorkloads({
   employees,
   workloads,
+  previousWorkloads,
 }: EmployeeWorkloadsProps) {
   const employeeById = createEmployeeLookup(employees);
 
+  //  Index previous workloads by employee ID.
+  const previousWorkloadByEmployeeId = new Map(
+    previousWorkloads?.map((workload) => [workload.employee_id, workload]) ??
+      [],
+  );
+
+  //  Determine whether preview is active.
+  const isPreview = previousWorkloads !== undefined;
+
+  //  Sort workloads by employee name.
   const sortedWorkloads = [...workloads].sort((first, second) => {
     const firstName = employeeById.get(first.employee_id)?.name ?? "";
 
@@ -41,10 +53,18 @@ export function EmployeeWorkloads({
             Employee workloads
           </CardTitle>
 
-          <span className="text-sm text-slate-500">
-            {workloads.length}{" "}
-            {workloads.length === 1 ? "employee" : "employees"}
-          </span>
+          <div className="flex items-center gap-3">
+            {isPreview && (
+              <span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                Optimization preview
+              </span>
+            )}
+
+            <span className="text-sm text-slate-500">
+              {workloads.length}{" "}
+              {workloads.length === 1 ? "employee" : "employees"}
+            </span>
+          </div>
         </div>
       </CardHeader>
 
@@ -94,6 +114,9 @@ export function EmployeeWorkloads({
                       key={workload.employee_id}
                       workload={workload}
                       employee={employeeById.get(workload.employee_id)}
+                      previousWorkload={previousWorkloadByEmployeeId.get(
+                        workload.employee_id,
+                      )}
                     />
                   ))}
                 </tbody>
@@ -101,9 +124,18 @@ export function EmployeeWorkloads({
             </div>
 
             <div className="flex flex-wrap gap-4 text-xs text-slate-500">
+              {isPreview && (
+                <div className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-sm bg-slate-400" />
+                  Current workload
+                </div>
+              )}
+
+              {/* UPDATED: Label depends on preview state */}
               <div className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-sm bg-blue-600" />
-                Assigned hours
+
+                {isPreview ? "Proposed hours" : "Assigned hours"}
               </div>
 
               <div className="flex items-center gap-1.5">
