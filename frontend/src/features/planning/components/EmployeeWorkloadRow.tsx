@@ -9,12 +9,22 @@ import { WorkloadProgress } from "./WorkloadProgress";
 interface EmployeeWorkloadRowProps {
   workload: EmployeeWorkload;
   employee: EmployeeResponse | undefined;
+  previousWorkload?: EmployeeWorkload;
 }
 
 export function EmployeeWorkloadRow({
   workload,
   employee,
+  previousWorkload, 
 }: EmployeeWorkloadRowProps) {
+  
+  const previousMinutes = previousWorkload?.assigned_minutes;
+
+  const addedMinutes =
+    previousMinutes === undefined
+      ? null
+      : workload.assigned_minutes - previousMinutes;
+
   const isOverCapacity =
     workload.assigned_minutes > workload.max_weekly_minutes;
 
@@ -49,11 +59,39 @@ export function EmployeeWorkloadRow({
           assignedMinutes={workload.assigned_minutes}
           targetMinutes={workload.target_weekly_minutes}
           maxMinutes={workload.max_weekly_minutes}
+          previousMinutes={previousMinutes}
         />
       </td>
 
       <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-medium tabular-nums text-slate-900">
-        {formatDuration(workload.assigned_minutes)}
+        {previousMinutes !== undefined && addedMinutes !== null ? (
+          <div className="space-y-1">
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-slate-500">
+                {formatDuration(previousMinutes)}
+              </span>
+
+              <span aria-hidden="true">→</span>
+
+              <span>{formatDuration(workload.assigned_minutes)}</span>
+            </div>
+
+            <p
+              className={`text-xs ${
+                addedMinutes > 0
+                  ? "text-emerald-700"
+                  : addedMinutes < 0
+                    ? "text-red-700"
+                    : "text-slate-500"
+              }`}
+            >
+              {addedMinutes > 0 ? "+" : addedMinutes < 0 ? "-" : ""}
+              {formatDuration(Math.abs(addedMinutes))}
+            </p>
+          </div>
+        ) : (
+          formatDuration(workload.assigned_minutes)
+        )}
       </td>
 
       <td className="whitespace-nowrap px-4 py-4 text-right text-sm tabular-nums text-slate-600">
