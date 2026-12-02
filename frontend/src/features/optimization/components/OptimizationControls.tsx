@@ -3,7 +3,12 @@ import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function OptimizationControls() {
+
+interface OptimizationControlsProps {
+  openSlots: number;
+}
+
+export function OptimizationControls({ openSlots }: OptimizationControlsProps) {
   return (
     <Card>
       <CardHeader>
@@ -15,7 +20,7 @@ export function OptimizationControls() {
 
       <CardContent className="space-y-6">
         <div>
-          <p className="text-3xl font-semibold text-slate-900">—</p>
+          <p className="text-3xl font-semibold text-slate-900">{openSlots}</p>
 
           <p className="mt-1 text-sm text-slate-500">Open employee slots</p>
         </div>

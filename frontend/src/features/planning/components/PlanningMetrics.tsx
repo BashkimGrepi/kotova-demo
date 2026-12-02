@@ -1,46 +1,47 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { CheckCircle, CircleDashed, CircleAlert } from "lucide-react";
 
-export function PlanningMetrics() {
+import type { PlanningMetrics as PlanningMetricsData } from "../types/planning";
+
+import { CoverageProgress } from "./CoverageProgress";
+import { MetricCard } from "./MetricsCard";
+
+interface PlanningMetricsProps {
+  metrics: PlanningMetricsData;
+}
+
+export function PlanningMetrics({ metrics }: PlanningMetricsProps) {
   return (
-    <Card>
-      <CardContent className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <div>
-          <p className="text-sm text-slate-500">Shift coverage</p>
+    <section aria-label="Planning metrics" className="space-y-3">
+      <CoverageProgress
+        fillRate={metrics.fill_rate}
+        assignedSlots={metrics.assigned_slots}
+        requiredSlots={metrics.required_slots}
+        openSlots={metrics.open_slots}
+        totalShifts={metrics.total_shifts}
+      />
 
-          <p className="mt-1 text-3xl font-semibold text-slate-900">—</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MetricCard
+          label="Filled shifts"
+          value={metrics.fully_filled_shifts}
+          icon={CheckCircle}
+          variant="success"
+        />
 
-          <p className="mt-1 text-xs text-slate-500">
-            Assigned / required slots
-          </p>
-        </div>
+        <MetricCard
+          label="Partially filled"
+          value={metrics.partially_filled_shifts}
+          icon={CircleDashed}
+          variant="warning"
+        />
 
-        <div>
-          <p className="flex items-center gap-2 text-sm text-slate-500">
-            <span className="size-2 rounded-full bg-green-500" />
-            Filled shifts
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold text-slate-900">—</p>
-        </div>
-
-        <div>
-          <p className="flex items-center gap-2 text-sm text-slate-500">
-            <span className="size-2 rounded-full bg-amber-500" />
-            Partially filled
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold text-slate-900">—</p>
-        </div>
-
-        <div>
-          <p className="flex items-center gap-2 text-sm text-slate-500">
-            <span className="size-2 rounded-full bg-red-500" />
-            Open shifts
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold text-slate-900">—</p>
-        </div>
-      </CardContent>
-    </Card>
+        <MetricCard
+          label="Open shifts"
+          value={metrics.open_shifts}
+          icon={CircleAlert}
+          variant="danger"
+        />
+      </div>
+    </section>
   );
 }

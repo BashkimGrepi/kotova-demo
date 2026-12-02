@@ -84,13 +84,13 @@ export function PlanningPage() {
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
-                <PlanningMetrics />
+                <PlanningMetrics metrics={data.metrics} />
 
                 <WeeklyCalendar />
               </div>
 
-              <aside className="min-w-0" aria-label="Optimization assistant">
-                <OptimizationControls />
+                  <aside className="min-w-0" aria-label="Optimization assistant">                    
+                <OptimizationControls openSlots={data.metrics.open_slots} />
               </aside>
             </div>
 
