@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { WifiOff, X } from "lucide-react";
 
-import { ApiError } from "@/api/errors";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button } from "@/components/ui/button";
 import { shiftWeek } from "@/utils/dates";
@@ -27,20 +26,25 @@ import { PlanningBoardLoading } from "./components/PlanningBoardLoading";
 import { PlanningBoardError } from "./components/PlanningBoardError";
 import { PlanningBoardStatus } from "./components/PlanningBoardStatus";
 
+import type { OperationFeedback } from "./types/planningPage";
+
 import {
-  isUncertainOperationOutcome,
-  isStaleOptimizationError,
-} from "@/api/operationErrors";
+  getApplySuccessFeedback,
+  getApplyErrorFeedback,
+  getResetSuccessFeedback,
+  getResetErrorFeedback,
+} from "./utils/operationFeedback";
+
+
+
+
 
 interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
 }
 
-interface OperationFeedback {
-  type: "success" | "warning" | "error";
-  message: string;
-}
+
 
 const DEMO_WEEK_START = "2026-11-30";
 
@@ -168,113 +172,58 @@ export function PlanningPage() {
     }
   }
 
-  async function handleApplyOptimization() {
-    if (operationLock.current || isApplyDisabled || !activePreview) {
-      return;
-    }
+ 
+async function handleApplyOptimization(): Promise<void> {
+  if (operationLock.current || isApplyDisabled || !activePreview) {
+    return;
+  }
 
-    operationLock.current = true;
-    setIsApplying(true);
-    setOperationFeedback(null);
+  operationLock.current = true;
+  setIsApplying(true);
+  setOperationFeedback(null);
 
-    const request = {
-      week_start: activePreview.week_start,
-      proposed_assignments: activePreview.proposed_assignments,
-    };
+  const request = {
+    week_start: activePreview.week_start,
+    proposed_assignments: activePreview.proposed_assignments,
+  };
+
+  try {
+    let createdCount: number;
 
     try {
-      let createdCount: number;
+      const result = await applyOptimizationMutation.mutateAsync(request);
 
-      try {
-        const result = await applyOptimizationMutation.mutateAsync(request);
-
-        createdCount = result.created_count;
-      } catch (error: unknown) {
-        // The old preview must not be submitted again.
-        setOptimizationPreview(null);
-        runOptimizationMutation.reset();
-
-        const apiError = error instanceof ApiError ? error : null;
-
-        const errorMessage =
-          apiError?.message ?? "An unexpected error occurred.";
-
-        const isStalePreview = isStaleOptimizationError(error);
-        const isUncertainOutcome = isUncertainOperationOutcome(error);
-
-        const refreshed = await refreshPlanningBoard();
-
-        if (isStalePreview) {
-          setOperationFeedback({
-            type: "warning",
-            message: refreshed
-              ? `${errorMessage} The schedule has been refreshed. Run optimization again.`
-              : `${errorMessage} Unable to refresh the schedule. Reload the planning board before optimizing again.`,
-          });
-
-          return;
-        }
-
-        if (isUncertainOutcome) {
-          setOperationFeedback({
-            type: "warning",
-            message: refreshed
-              ? "The save result could not be confirmed. The schedule has been refreshed. Review the current assignments before running optimization again."
-              : "The save result could not be confirmed, and the schedule could not be refreshed. Reload the planning board before continuing.",
-          });
-
-          return;
-        }
-
-        setOperationFeedback({
-          type: "error",
-          message: refreshed
-            ? errorMessage
-            : `${errorMessage} Unable to refresh the schedule.`,
-        });
-
-        return;
-      }
-
-      // The backend confirmed the write.
+      createdCount = result.created_count;
+    } catch (error: unknown) {
+      // The old preview must not be submitted again.
       setOptimizationPreview(null);
       runOptimizationMutation.reset();
 
       const refreshed = await refreshPlanningBoard();
 
-      if (!refreshed) {
-        setOperationFeedback({
-          type: "warning",
-          message:
-            `${createdCount} assignments were saved, ` +
-            "but the schedule could not be refreshed. " +
-            "Reload the planning board.",
-        });
+      setOperationFeedback(getApplyErrorFeedback(error, refreshed));
 
-        return;
-      }
-
-      if (createdCount !== request.proposed_assignments.length) {
-        setOperationFeedback({
-          type: "warning",
-          message:
-            `The backend reported ${createdCount} saved ` +
-            `assignments instead of ${request.proposed_assignments.length}. ` +
-            "Review the refreshed schedule.",
-        });
-
-        return;
-      }
-
-      setOperationFeedback({
-        type: "success",
-        message: `${createdCount} assignments successfully saved.`,
-      });
-    } finally {
-      operationLock.current = false;
-      setIsApplying(false);
+      return;
     }
+
+    // The backend confirmed the write.
+    setOptimizationPreview(null);
+    runOptimizationMutation.reset();
+
+    const refreshed = await refreshPlanningBoard();
+
+    setOperationFeedback(
+      getApplySuccessFeedback(
+        createdCount,
+        request.proposed_assignments.length,
+        refreshed,
+      ),
+    );
+  } finally {
+    operationLock.current = false;
+    setIsApplying(false);
   }
+}
 
   async function refreshPlanningBoard(): Promise<boolean> {
     try {
@@ -308,75 +257,47 @@ export function PlanningPage() {
     setIsResetDialogOpen(true);
   }
 
-  async function handleResetDemo() {
-    if (operationLock.current || isResetConfirmationDisabled) {
-      return;
-    }
+  
+async function handleResetDemo(): Promise<void> {
+  if (operationLock.current || isResetConfirmationDisabled) {
+    return;
+  }
 
-    operationLock.current = true;
+  operationLock.current = true;
+  setIsResetting(true);
+  setOperationFeedback(null);
 
-    setIsResetting(true);
-    setOperationFeedback(null);
+  try {
+    let outcome: { success: true } | { success: false; error: unknown };
 
     try {
-      let resetConfirmed = false;
-      let resetError: unknown = null;
+      await resetDemoMutation.mutateAsync();
 
-      try {
-        await resetDemoMutation.mutateAsync();
-
-        resetConfirmed = true;
-      } catch (error: unknown) {
-        resetError = error;
-      }
-
-      // Reset invalidates all existing optimization proposals.
-      clearOptimizationState();
-
-      const refreshed = await refreshPlanningBoard();
-
-      if (resetConfirmed) {
-        setOperationFeedback({
-          type: refreshed ? "success" : "warning",
-          message: refreshed
-            ? "Demo data successfully restored."
-            : "Demo data was restored, but the schedule could not be refreshed. Reload the planning board.",
-        });
-
-        return;
-      }
-
-      const apiError = resetError instanceof ApiError ? resetError : null;
-
-      const errorMessage = apiError?.message ?? "An unexpected error occurred.";
-
-      const isUncertainOutcome = isUncertainOperationOutcome(resetError);
-
-      if (isUncertainOutcome) {
-        setOperationFeedback({
-          type: "warning",
-          message: refreshed
-            ? "The reset result could not be confirmed. Review the refreshed schedule before continuing."
-            : "The reset result could not be confirmed, and the schedule could not be refreshed. Reload the planning board.",
-        });
-
-        return;
-      }
-
-      setOperationFeedback({
-        type: "error",
-        message: refreshed
-          ? errorMessage
-          : `${errorMessage} Unable to refresh the schedule.`,
-      });
-      
-    } finally {
-      operationLock.current = false;
-
-      setIsResetting(false);
-      setIsResetDialogOpen(false);
+      outcome = { success: true };
+    } catch (error: unknown) {
+      outcome = {
+        success: false,
+        error,
+      };
     }
+
+    // Reset may invalidate all existing optimization proposals.
+    clearOptimizationState();
+
+    const refreshed = await refreshPlanningBoard();
+
+    const feedback = outcome.success
+      ? getResetSuccessFeedback(refreshed)
+      : getResetErrorFeedback(outcome.error, refreshed);
+
+    setOperationFeedback(feedback);
+  } finally {
+    operationLock.current = false;
+    setIsResetting(false);
+    setIsResetDialogOpen(false);
   }
+}
+
 
   function handleRetryPlanningBoard() {
     if (operationLock.current || isRetryDisabled) {
