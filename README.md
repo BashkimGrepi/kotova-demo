@@ -149,7 +149,7 @@ SQLAlchemy + PostgreSQL
 ## Project Structure
 
 ```text
-kotova-demo/
+kotova-project/
 ├── .github/
 │   └── workflows/
 ├── backend/
@@ -186,7 +186,7 @@ Make sure the following tools are installed:
 
 ```bash
 git clone https://github.com/BashkimGrepi/kotova-demo.git
-cd kotova-demo
+cd kotova-project
 ```
 
 ### 2. Configure Environment Variables
