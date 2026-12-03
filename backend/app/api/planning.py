@@ -6,8 +6,7 @@ from fastapi import APIRouter, HTTPException
 from app.api.dependencies import DbSession
 from app.schemas.planning import PlanningBoardResponse
 from app.services.planning_service import get_planning_board
-from app.core.config import settings
-
+from app.core.constants import HELSINKI_TIMEZONE
 
 router = APIRouter(
     prefix="/planning-board",
@@ -22,7 +21,7 @@ def planning_board(
 ):
     if week_start is None:
         today = datetime.now(
-            ZoneInfo(settings.timezone)
+            ZoneInfo(HELSINKI_TIMEZONE)
         ).date()
 
         week_start = today - timedelta(

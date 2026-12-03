@@ -47,6 +47,9 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://test_user:test_password@localhost:5432/cleanplanner_test
+      TIMEZONE: Europe/Helsinki
+      CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+      DEMO_MODE: "true"
 
     defaults:
       run:
