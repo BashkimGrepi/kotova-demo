@@ -9,7 +9,7 @@ import {
 } from "date-fns";
 
 import { enGB } from "date-fns/locale";
-import { env } from "@/config/env";
+import { TIMEZONE } from "@/config/constants";
 const DATE_FORMAT = "yyyy-MM-dd";
 
 function parseDateOnly(value: string): Date {
@@ -59,17 +59,17 @@ export function getWeekDays(weekStart: string): string[] {
   );
 }
 
-const PLANNING_TIME_ZONE = env.timezone;
+;
 
 const helsinkiDateFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: PLANNING_TIME_ZONE,
+  timeZone: TIMEZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 });
 
 const helsinkiTimeFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: PLANNING_TIME_ZONE,
+  timeZone: TIMEZONE,
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",

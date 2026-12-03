@@ -4,8 +4,7 @@ import {
 } from "lucide-react";
 import { WeekNavigator } from "@/features/planning/components/WeekNavigator";
 import { Button } from "@/components/ui/button";
-import { env } from "@/config/env";
-
+import { APP_NAME } from "@/config/constants";
 
 interface AppHeaderProps {
   weekStart: string;
@@ -26,7 +25,7 @@ export function AppHeader({
   onResetDemo,
   resetDisabled = false,
 }: AppHeaderProps) {
-  const appName = env.appName;
+  const appName = APP_NAME;
 
   return (
     <header className="border-b border-slate-200 bg-white">

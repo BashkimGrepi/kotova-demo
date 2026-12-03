@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { env } from "@/config/env";
 import type { ShiftResponse } from "@/features/planning/types/planning";
-
+import { TIMEZONE } from "@/config/constants";
 import type { OptimizationResponse } from "../types/optimization";
 
 interface UnfilledShiftsProps {
@@ -14,14 +14,14 @@ const shiftDateFormatter = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
   month: "short",
-  timeZone: env.timezone,
+  timeZone: TIMEZONE,
 });
 
 const shiftTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-  timeZone: env.timezone,
+  timeZone: TIMEZONE,
 });
 
 export function UnfilledShifts({
