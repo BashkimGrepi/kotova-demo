@@ -1,15 +1,10 @@
 import axios from "axios";
 
 import { normalizeApiError } from "./errors";
-
-const baseURL = import.meta.env.VITE_API_BASE_URL?.trim();
-
-if (!baseURL) {
-  throw new Error("Missing environment variable: VITE_API_BASE_URL");
-}
+import { env } from "@/config/env";
 
 export const apiClient = axios.create({
-  baseURL,
+  baseURL: env.apiBaseUrl,
   timeout: 10_000,
   headers: {
     Accept: "application/json",

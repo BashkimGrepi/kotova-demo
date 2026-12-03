@@ -10,9 +10,9 @@ interface MetricCardProps {
 }
 
 const variantStyles = {
-  success: "bg-green-50 text-green-600",
-  warning: "bg-amber-50 text-amber-600",
-  danger: "bg-red-50 text-red-600",
+  success: "text-green-600",
+  warning: "text-amber-600",
+  danger: "text-red-600",
 } as const;
 
 export function MetricCard({

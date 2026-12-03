@@ -258,7 +258,7 @@ def build_unfilled_shifts(
     candidate_result: CandidateGenerationResult,
     solver_result: SolverResult,
 ) -> list[UnfilledShift]:
-    """Build information about remaining unfilled shifts."""
+    # Build information about remaining unfilled shifts.
 
     eligible_counts: dict[int, int] = defaultdict(int)
 

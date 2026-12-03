@@ -12,6 +12,7 @@ from app.db.base import Base
 from typing import TYPE_CHECKING
 
 
+# use type checking to avoid circular imports
 if TYPE_CHECKING:
     from app.models.assignment import Assignment
     from app.models.customer import Customer

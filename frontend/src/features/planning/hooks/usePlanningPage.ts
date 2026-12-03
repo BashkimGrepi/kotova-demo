@@ -29,7 +29,8 @@ interface OptimizationPreview {
   result: OptimizationResponse;
   sourceDataUpdatedAt: number;
 }
-
+// the seed data is for the week starting on 2026-11-30 -> 2026-12-06 -> 2026-12-07 
+// in production, this would be dynamically determined based on the current week
 const DEMO_WEEK_START = "2026-11-30";
 
 export function usePlanningPage() {

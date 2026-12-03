@@ -6,10 +6,7 @@ from datetime import (
     timezone,
 )
 from zoneinfo import ZoneInfo
-
-
-HELSINKI = ZoneInfo("Europe/Helsinki")
-
+from app.core.config import settings
 
 def to_utc(value: datetime) -> datetime:
     # converts a timezone aware datetime to utc
@@ -78,7 +75,7 @@ def get_week_start(value: datetime) -> date:
     value = to_utc(value)
 
     local_date = value.astimezone(
-        HELSINKI
+        ZoneInfo(settings.timezone)
     ).date()
 
     return local_date - timedelta(
@@ -100,13 +97,13 @@ def get_week_bounds(
     start = datetime.combine(
         week_start,
         time.min,
-        tzinfo=HELSINKI,
+        tzinfo=ZoneInfo(settings.timezone),
     )
 
     end = datetime.combine(
         week_start + timedelta(days=7),
         time.min,
-        tzinfo=HELSINKI,
+        tzinfo=ZoneInfo(settings.timezone),
     )
 
     return to_utc(start), to_utc(end)
