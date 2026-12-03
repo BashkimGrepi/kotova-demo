@@ -16,6 +16,14 @@ The project focuses on solving one operational problem: filling understaffed shi
 - **Atomic Assignment Processing:** Ensures that assignment batches are either fully applied or rolled back.
 - **Explainable Results:** Provides information about unfilled shifts and employee eligibility failures.
 
+
+
+## Technical Documentation
+
+- [Backend Documentation](backend/docs/README.md)
+- [Frontend Documentation](frontend/docs/README.md)
+
+
 ## Technology Stack
 
 | Component | Technology |
