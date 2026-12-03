@@ -1,5 +1,4 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { env } from "@/config/env";
 import type { ShiftResponse } from "@/features/planning/types/planning";
 import { TIMEZONE } from "@/config/constants";
 import type { OptimizationResponse } from "../types/optimization";
