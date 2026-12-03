@@ -6,9 +6,9 @@ from datetime import (
     timezone,
 )
 from zoneinfo import ZoneInfo
+from app.core.config import settings
 
-
-HELSINKI = ZoneInfo("Europe/Helsinki")
+HELSINKI = ZoneInfo(settings.timezone)
 
 
 def to_utc(value: datetime) -> datetime:

@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import FastAPI, Depends, status
+from app.core.config import settings
 from fastapi.responses import JSONResponse
 from app.core.exception_handlers import register_exception_handlers
 
@@ -27,10 +28,7 @@ register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"]

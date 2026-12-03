@@ -60,7 +60,7 @@ def apply_optimization_endpoint(
     request: OptimizationApplyRequest,
     db: DbSession,
 ) -> OptimizationApplyResponse:
-    """Validate and persist optimization proposals atomically."""
+    # Validate and persist optimization proposals atomically.
 
     return apply_optimization(
         db=db,

@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     database_url: str
     demo_mode: bool = False
-
+    timezone: str
     cors_origins: list[str] = Field(default_factory=list)
 
     optimization_time_limit_seconds: float = Field(

@@ -39,7 +39,7 @@ export function CoverageProgress({
             </p>
           </div>
 
-          <div className="rounded-lg bg-blue-50 p-3">
+          <div className="rounded-lg bg-white p-3">
             <ChartPie className="size-6 text-blue-600" aria-hidden="true" />
           </div>
         </div>

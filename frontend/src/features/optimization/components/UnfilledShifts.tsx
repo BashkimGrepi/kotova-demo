@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-
+import { env } from "@/config/env";
 import type { ShiftResponse } from "@/features/planning/types/planning";
 
 import type { OptimizationResponse } from "../types/optimization";
@@ -14,14 +14,14 @@ const shiftDateFormatter = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
   month: "short",
-  timeZone: "Europe/Helsinki",
+  timeZone: env.timezone,
 });
 
 const shiftTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-  timeZone: "Europe/Helsinki",
+  timeZone: env.timezone,
 });
 
 export function UnfilledShifts({
@@ -78,7 +78,7 @@ export function UnfilledShifts({
             >
               <div className="space-y-1">
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="break-words text-sm font-medium">
+                  <h4 className="wrap-break-words text-sm font-medium">
                     {shift?.customer.name ?? `Shift #${item.shift_id}`}
                   </h4>
 
@@ -106,7 +106,7 @@ export function UnfilledShifts({
                 {item.required_employees} employees covered
               </p>
 
-              <p className="break-words text-sm text-slate-700">
+              <p className="wrap-break-words text-sm text-slate-700">
                 {item.explanation}
               </p>
 
@@ -125,7 +125,7 @@ export function UnfilledShifts({
                       key={reason.code}
                       className="flex items-start justify-between gap-2"
                     >
-                      <span className="min-w-0 break-words text-xs text-slate-600">
+                      <span className="min-w-0 wrap-break-words text-xs text-slate-600">
                         {reason.message}
                       </span>
 
