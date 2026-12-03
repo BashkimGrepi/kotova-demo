@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.models.employee import Employee
 from app.models.unavailability import Unavailability
-from app.core.constants import HELSINKI_TIMEZONE
-HELSINKI = ZoneInfo(HELSINKI_TIMEZONE)
+from app.core.config import settings
+
+
+HELSINKI = ZoneInfo(settings.timezone)
 
 
 # Employee index, day offset, start hour,

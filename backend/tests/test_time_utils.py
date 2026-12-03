@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 from app.core.time_utils import get_weeks_for_interval
 
 import pytest
-from app.core.constants import HELSINKI_TIMEZONE
+from app.core.config import settings
 from app.core.time_utils import (
     overlaps,
     duration_minutes,
@@ -15,7 +15,7 @@ from app.core.time_utils import (
 )
 
 
-HELSINKI = ZoneInfo(HELSINKI_TIMEZONE)
+HELSINKI = ZoneInfo(settings.timezone)
 
 
 def utc(day: int, hour: int) -> datetime:

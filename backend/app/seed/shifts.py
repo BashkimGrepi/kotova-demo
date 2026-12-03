@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from app.models.customer import Customer
 from app.models.shift import Shift
 from app.models.enums import CleaningSkill, ShiftStatus
-from app.core.constants import HELSINKI_TIMEZONE
+from app.core.config import settings
 
-HELSINKI = ZoneInfo(HELSINKI_TIMEZONE)
+HELSINKI = ZoneInfo(settings.timezone)
 
 BASIC = CleaningSkill.BASIC
 DEEP = CleaningSkill.DEEP_CLEANING
