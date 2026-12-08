@@ -1,7 +1,13 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getLoadingFeedback } from "../utils/loadingFeedback";
+import { useLoadingDuration } from "../hooks/useLoadingDuration";
+import { LoaderCircle } from "lucide-react";
 
 export function PlanningBoardLoading() {
+
+    const elapsedSeconds = useLoadingDuration();
+    const feedback = getLoadingFeedback(elapsedSeconds);
   return (
     <section
       role="status"
@@ -9,8 +15,30 @@ export function PlanningBoardLoading() {
       aria-label="Loading planning board"
       className="space-y-6"
     >
-      <span className="sr-only">Loading planning board...</span>
+      <div className="flex min-h-[400px] flex-col items-center justify-center rounded-xl border bg-white p-8">
+        <LoaderCircle
+          className="mb-5 h-8 w-8 animate-spin text-slate-500 motion-reduce:animate-none"
+          aria-hidden="true"
+        />
 
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-w-md space-y-2 text-center"
+        >
+          <h2 className="text-lg font-semibold text-slate-900">
+            {feedback.title}
+          </h2>
+
+          <p className="text-sm leading-relaxed text-slate-500">
+            {feedback.description}
+          </p>
+        </div>
+
+        <p className="mt-4 text-xs tabular-nums text-slate-400">
+          Elapsed time: {elapsedSeconds}s
+        </p>
+      </div>
       <div aria-hidden="true" className="space-y-6">
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-6">

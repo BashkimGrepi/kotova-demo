@@ -1,4 +1,5 @@
 import { apiClient } from "@/api/client";
+import { PLANNING_BOARD_TIMEOUT_MS } from "@/config/constants";
 
 import type { PlanningBoardResponse } from "../types/planning";
 
@@ -11,6 +12,7 @@ export async function getPlanningBoard(
       params: {
         week_start: weekStart,
       },
+      timeout: PLANNING_BOARD_TIMEOUT_MS,
     },
   );
 

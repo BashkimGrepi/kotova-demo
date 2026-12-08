@@ -6,8 +6,8 @@ import type {
   OptimizationApplyRequest,
   OptimizationApplyResponse,
 } from "../types/optimization";
+import { MUTATION_TIMEOUT_MS, OPTIMIZATION_TIMEOUT_MS } from "@/config/constants";
 
-const OPTIMIZATION_TIMEOUT_MS = 60_000;
 
 export async function runOptimization(
   request: OptimizationRequest,
@@ -16,7 +16,7 @@ export async function runOptimization(
     "/api/optimization/run",
     request,
     {
-      timeout: OPTIMIZATION_TIMEOUT_MS,
+      timeout: MUTATION_TIMEOUT_MS,
     },
   );
 
@@ -29,6 +29,9 @@ export async function applyOptimization(
   const response = await apiClient.post<OptimizationApplyResponse>(
     "/api/optimization/apply",
     request,
+    {
+      timeout: OPTIMIZATION_TIMEOUT_MS,
+    }
   );
 
   return response.data;
