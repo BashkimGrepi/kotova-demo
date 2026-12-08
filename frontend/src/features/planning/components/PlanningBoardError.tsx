@@ -1,61 +1,44 @@
-import { AlertCircle, RefreshCw, WifiOff } from "lucide-react";
-
-import { ApiError } from "@/api/errors";
+import { AlertCircle, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
+import { getPlanningErrorFeedback } from "../utils/planningErrorFeedback";
 
 interface PlanningBoardErrorProps {
   error: unknown;
   onRetry: () => void;
-  isRetrying: boolean;
+  isRetrying?: boolean;
 }
 
 export function PlanningBoardError({
   error,
   onRetry,
-  isRetrying,
+  isRetrying = false,
 }: PlanningBoardErrorProps) {
-  const apiError = error instanceof ApiError ? error : null;
-
-  const isNetworkError = apiError?.code === "NETWORK_ERROR";
-
-  const ErrorIcon = isNetworkError ? WifiOff : AlertCircle;
-
-  const message =
-    apiError?.message ??
-    "An unexpected error occurred while loading the schedule.";
+  const feedback = getPlanningErrorFeedback(error);
 
   return (
-    <Card>
-      <CardContent className="flex min-h-80 flex-col items-center justify-center gap-4 p-8 text-center">
-        <div className="flex size-14 items-center justify-center rounded-full bg-red-50">
-          <ErrorIcon className="size-7 text-red-600" aria-hidden="true" />
-        </div>
+    <div className="flex min-h-[400px] flex-col items-center justify-center rounded-xl border bg-white p-8">
+      <AlertCircle className="mb-5 h-9 w-9 text-red-500" aria-hidden="true" />
 
-        <div role="alert" className="space-y-2">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Unable to load planning board
-          </h2>
+      <div role="alert" className="max-w-md space-y-2 text-center">
+        <h2 className="text-lg font-semibold text-slate-900">
+          {feedback.title}
+        </h2>
 
-          <p className="max-w-md text-sm text-slate-600">{message}</p>
+        <p className="text-sm leading-relaxed text-slate-500">
+          {feedback.description}
+        </p>
+      </div>
 
-          {apiError && (
-            <p className="text-xs text-slate-400">
-              Error code: {apiError.code}
-            </p>
-          )}
-        </div>
+      <Button className="mt-6" onClick={onRetry} disabled={isRetrying}>
+        <RefreshCw
+          className={`mr-2 h-4 w-4 ${isRetrying ? "animate-spin" : ""}`}
+          aria-hidden="true"
+        />
 
-        <Button variant="outline" onClick={onRetry} disabled={isRetrying}>
-          <RefreshCw
-            className={`size-4 ${isRetrying ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-
-          {isRetrying ? "Retrying..." : "Try again"}
-        </Button>
-      </CardContent>
-    </Card>
+        {isRetrying ? "Retrying..." : "Try again"}
+      </Button>
+    </div>
   );
 }
